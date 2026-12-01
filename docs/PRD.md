@@ -41,25 +41,34 @@ A small pill at the top of the screen near the camera notch. It shows today's li
 - [ ] The pill appears within about 1 second of the Reels/Shorts viewer opening, on all three surfaces.
 - [ ] The pill hides on: going home, switching apps, or moving to another screen in the same app (feed, profile, DMs, search).
 - [ ] The pill never appears outside the Reels/Shorts viewer.
+- [ ] Pulling down the notification shade while in Reels doesn't hide the pill (P19). Split screen is out of scope; whatever the normal rules produce is accepted.
 - [ ] The number on the pill equals today's total across all surfaces (P3).
 - [ ] No "display over other apps" permission is requested. The pill is drawn by the accessibility service.
 
 ## F3. Daily limit and colours
 
 **Acceptance criteria**
-- [ ] The user sets a daily limit in reels *(OQ-2: default value and range)*.
-- [ ] Pill is green when count < 75% of the limit.
+The limit is a number of reels. There are two controls: the **standing limit** (every day) and a **today-only raise** (P11, P12).
+
+**Acceptance criteria**
+- [ ] Default standing limit is 50. Allowed range is 5–500; values outside it can't be saved (P10).
+- [ ] Pill is green when count < 75% of today's limit.
 - [ ] Pill is yellow when count ≥ 75% of the limit and ≤ the limit. Count == limit is yellow (P2).
 - [ ] Pill is red once count > the limit, i.e. from limit + 1.
-- [ ] Lowering the limit applies instantly, and the pill colour updates without leaving the viewer.
-- [ ] Raising the limit requires a 30-second wait, then typing a phrase like "I want more reels today" *(OQ-5: exact phrase and matching rules)*. Until both are done, the limit does not change.
+- [ ] **Lowering the standing limit** applies instantly, including today, and the pill colour updates without leaving the viewer (P12, E18).
+- [ ] **Raising the standing limit** needs no phrase and applies from tomorrow. Today's limit doesn't change (P12).
+- [ ] **Raising today's limit** (today only) needs a 30-second wait, then typing "I want more reels today" (P11):
+  - Matching ignores case, punctuation and extra spaces, so "i want more reels today!" is accepted (E19).
+  - Leaving the screen during the wait restarts it from 30 (E20).
+  - Tomorrow the limit goes back to the standing limit.
 
 ## F4. Limit-crossed nudge
 
 **Acceptance criteria**
-- [ ] When the count reaches limit + 1 (P2), the pill expands for a few seconds with a message like "Daily limit crossed" plus a short vibration *(OQ-6: exact duration and wording)*.
-- [ ] This happens once. Further reels that day get no more nudges, and the pill stays red.
-- [ ] Re-nudging after a limit change on the same day *(OQ-8)*.
+- [ ] When the count reaches limit + 1 (P2), the pill expands for 4 seconds showing "Limit crossed. {count} reels today", with one 300ms vibration (P13).
+- [ ] One nudge per limit crossed. Further reels over the same limit get no more nudges, and the pill stays red (P14).
+- [ ] After raising today's limit and crossing the new one, a second nudge fires (P14).
+- [ ] Lowering the limit below today's count turns the pill red immediately. The nudge fires on the next counted reel, never while inside Notch (P14).
 
 ## F5. Day boundary
 
@@ -73,20 +82,26 @@ A small pill at the top of the screen near the camera notch. It shows today's li
 Shown only inside the app, never on the pill. All numbers are computed from stored data, with no made-up figures.
 
 **Acceptance criteria**
-- [ ] Shows today's reel count.
-- [ ] Shows a daily trend of reel count over time *(OQ-10: how many days)*.
-- [ ] Shows time spent in Reels/Shorts viewers today. The timer runs while a viewer is open and pauses when the screen turns off or after about 2 minutes with no swipe. Time up to the pause counts (P4).
-- [ ] Projections use the 7-day average, not today alone *(OQ-12: what to show with fewer than 7 days of data)*:
-  - Hours per year = 7-day average hours/day × 365
-  - Waking days per year = hours per year ÷ 16. Check: 2 hrs/day → 730 hrs/yr → 45.6 waking days.
-  - Long-range framing, e.g. "over 10 years that's more than a full waking year" *(OQ-13: exact wording and when it is shown)*.
-- [ ] Per-surface split display *(OQ-14: shown or stored only?)*.
+- [ ] Shows today's reel count and time.
+- [ ] Shows a daily trend of both count and time. A toggle switches between 7 and 30 days; the default is 7 (P15).
+- [ ] Shows the split by app (Instagram, YouTube, Chrome) for today and for the selected trend range (P18).
+- [ ] Time: the timer runs while a viewer is open and pauses when the screen turns off or after about 2 minutes with no swipe. Time up to the pause counts (P4).
+- [ ] Projections (P16, P17, E21, E22):
+  - Fewer than 3 days of data: show only "Projections unlock after 3 days".
+  - 3–6 days: average the available days and show "Based on N days".
+  - 7+ days: average the last 7 days.
+  - "At this pace: {X} hours a year, about {Y} waking days."
+  - "Over 10 years, that's {Z} waking months of your life."
+  - X = average hours/day × 365. Y = X ÷ 16. Z = X × 10 ÷ 16 ÷ 30.
+  - Check: 2 hrs/day → X = 730, Y = 46, Z = 15.2.
+  - Always shown once unlocked, even when the numbers are small.
 
 ## F7. Local data
 
 **Acceptance criteria**
 - [ ] For each day, the app stores the count and the time spent, split by surface (Instagram, YouTube, Chrome), on the device only.
 - [ ] No network permission is used, and there are no accounts and no cloud.
+- [ ] App data is excluded from Android cloud backup and device-to-device transfer (E26).
 - [ ] Data survives app restart and phone reboot.
 - [ ] Data is kept forever; uninstalling clears it (E10).
 
@@ -98,20 +113,21 @@ Shown only inside the app, never on the pill. All numbers are computed from stor
 - [ ] Screen 3: allow restricted settings (Android 13+). A button opens App info, plus a 2-step visual guide (App info → ⋮ menu → Allow restricted settings).
 - [ ] Screen 4: enable the accessibility service, with a button that deep-links to it.
 - [ ] Screen 5: disable battery optimisation.
-- [ ] Screen 6: "Open a reel now". Onboarding completes when the pill appears.
+- [ ] Screen 6: allow notifications (P21). Skipped below Android 13 or if already granted. If the user denies, the broken-detection alert shows only as the banner.
+- [ ] Screen 7: "Open a reel now". Onboarding completes when the pill appears.
 - [ ] Onboarding does not show again after it is completed.
-- [ ] Steps 3-5 are skipped when they don't apply (E11).
+- [ ] Steps 3–6 are skipped when they don't apply (E11, P21).
 
 ## F9. Debug screen (hidden)
 
 **Acceptance criteria**
-- [ ] Logs, for each accessibility event: package, event type and view ID.
+- [ ] Logs, for each accessibility event: package, event type and view ID. It never logs on-screen text (E24).
 - [ ] Lets the builder find new view IDs by scrolling a reel and copying them into the config.
 - [ ] Is hidden from normal use: opened by long-pressing the title on the home screen (E12).
 
 ## F10. Broken-detection alert
 
 **Acceptance criteria**
-- [ ] If the user is in the Instagram or YouTube app for 5+ minutes with 20+ scroll events and 0 counts, a "detection may be broken" banner shows on the app home screen (P5, E15).
-- [ ] A notification is also sent, at most once per day *(OQ-23: when to ask for notification permission)*.
+- [ ] If the user is in the Instagram or YouTube app for 5+ minutes with 20+ settled swipes and 0 counts, a "detection may be broken" banner shows on the app home screen (P5, P9, E15, E17).
+- [ ] A notification is also sent, at most once per day, if notification permission was granted (P21).
 - [ ] It does not fire during normal counting.

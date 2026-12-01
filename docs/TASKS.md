@@ -29,6 +29,8 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] `DetectionEngine`: viewer open/close plus the settle rule
 - [ ] JUnit tests for the engine: swipe = +1, snap-back = 0, back-swipe = +1, burst of scroll events = +1
 - [ ] `DayStore` (SQLite): count per day per surface
+- [ ] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
+- [ ] Debug log: stop recording which other apps are opened; just "left to another app" (E24)
 - [ ] Debug screen shows today's count per surface (temporary, until the pill exists)
 
 **How to test on the phone:** open Reels and swipe exactly 20 times in Instagram, then the same in YouTube Shorts. The debug screen should show 21 (±1) each, since the first reel counts. Half-swipe 5 times: no change. Force-stop the app and reopen it: the counts persist.
@@ -37,27 +39,36 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 
 - [ ] `PillOverlay` with `TYPE_ACCESSIBILITY_OVERLAY`, top-centre, showing today's count
 - [ ] Show/hide driven by the engine's viewer open/close
-- [ ] Ignore list for IME and System UI
+- [ ] Ignore list for IME and System UI (the shade keeps the pill, P19)
 
-**How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts.
+**How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts.
 
 ## M4: Daily limit, colours, nudge, raise friction
 
-- [ ] Settings storage for the limit
-- [ ] Limit screen: lowering applies instantly; raising takes a 30s wait plus the typed phrase
-- [ ] Pill colours green/yellow/red
-- [ ] One-time nudge: pill expands for a few seconds, plus vibration
+- [ ] Settings storage: standing limit (default 50, range 5–500), pending raise from tomorrow, today-only raise (E18)
+- [ ] Standing limit screen: lowering applies instantly (clears today's raise); raising applies from tomorrow
+- [ ] Today-only raise screen: 30s wait that restarts on leave (E20), then the phrase (E19)
+- [ ] Pill colours green/yellow/red against today's limit
+- [ ] Nudge: 4s expand, "Limit crossed. {count} reels today", one 300ms vibration; one per limit crossed (E23)
+- [ ] JUnit tests: phrase matching, today's limit resolution, nudge-once-per-limit
 
-**How to test on the phone:** set the limit to 4. Open Reels and swipe: reels 1-2 green, 3-4 yellow (4 = limit, still yellow), 5 red plus the nudge and vibration, 6+ red with no nudge. Try to raise the limit: the Save button stays disabled for 30s and rejects a wrong phrase. Lower it: it applies immediately.
+**How to test on the phone:** set the standing limit to 5 (the minimum).
+1. Open Reels and swipe: reels 1–3 green, 4–5 yellow (5 = limit), 6 red plus the nudge (4s, vibration), 7+ red with no nudge.
+2. Today-only raise to 8: wait 30s (leave and come back, and the wait restarts), type "i want MORE reels today!!" and it's accepted. Pill back to yellow/green. Reel 9 gives a second nudge.
+3. Lower the standing limit to 5 while at 9: red immediately, no nudge until the next reel.
+4. Raise the standing limit to 60: today's limit doesn't change. Tomorrow it shows 60.
+5. Typing 4 or 501: rejected.
 
 ## M5: Stats screen
 
 - [ ] Session timer (screen off, idle, viewer close)
 - [ ] Time per day per surface in `DayStore`
-- [ ] Stats screen: today, trend chart, time, projections
-- [ ] JUnit tests for the projection math (2 hrs/day → 730 hrs/yr → 45.6 waking days)
+- [ ] Track the first day the service ran (for E21)
+- [ ] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range
+- [ ] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17)
+- [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days included
 
-**How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes. Check the projections against a hand calculation.
+**How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes, and those 2 minutes are counted. On day 1 the projections say "Projections unlock after 3 days". Check the numbers against a hand calculation once they unlock.
 
 ## M6: Chrome support
 
@@ -69,19 +80,19 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 
 ## M7: Broken-detection alert
 
-- [ ] Thresholds in `DetectionConfig` (5 min, 20 scroll events)
+- [ ] Thresholds in `DetectionConfig` (5 min, 20 settled swipes)
 - [ ] Watch per DETECTION.md §7b
 - [ ] Banner on the home (stats) screen
-- [ ] At most one notification per day (permission timing: OQ-23)
+- [ ] At most one notification per day, only if permission was granted (P21)
 
 **How to test on the phone:** temporarily put a wrong viewer ID in config, then scroll Reels for 5+ minutes. The banner appears on the home screen and one notification arrives. Trigger it again the same day: no second notification. Restore the correct ID: no banner during normal use.
 
 ## M8: Onboarding
 
-- [ ] 6 screens per `context.md`
-- [ ] Deep links: App info, Accessibility settings, battery optimisation
+- [ ] 7 screens: the 6 from `context.md` plus notifications as step 6 (P21)
+- [ ] Deep links: App info, Accessibility settings, battery optimisation; notification permission prompt
 - [ ] Final step completes when the pill appears
 - [ ] Launcher goes to onboarding the first time, then stats. Debug screen opens by long-pressing the title (E12).
-- [ ] Skip steps that don't apply (E11)
+- [ ] Skip steps that don't apply (E11, P21)
 
-**How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 6 steps. Reopen the app: onboarding is not shown again.
+**How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.

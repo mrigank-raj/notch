@@ -66,7 +66,7 @@ when the timer fires (no scroll event for 300ms):
   - `TYPE_WINDOW_STATE_CHANGED` from another package that is a real app (home launcher, another app)
   - the viewer ID is no longer present, or the Chrome URL no longer matches
   - the screen turns off
-- **Ignore these** (don't hide the pill): events from the keyboard (IME), System UI (notification shade, volume panel) and our own package. Whether pulling down the notification shade should hide the pill is a product question, **OQ-20**. The ignore list lives in config.
+- **Ignore these** (don't hide the pill): events from the keyboard (IME), System UI (notification shade, volume panel) and our own package. Pulling down the notification shade keeps the pill (P19). Split screen is out of scope. The ignore list lives in config.
 
 ## 6. Time tracking
 
@@ -86,8 +86,8 @@ when the timer fires (no scroll event for 300ms):
 
 - Instagram and YouTube **apps** only.
 - Window starts when the package comes to the foreground, and restarts on leaving it or on any count.
-- Each raw `TYPE_VIEW_SCROLLED` from that package adds 1 to the window's scroll tally.
-- Trigger when window age >= 5 min **and** scroll tally >= 20 **and** counts in the window = 0.
+- Each **settled swipe** (a scroll burst followed by SETTLE_MS of quiet, whether or not the reel changed) adds 1 to the window's swipe tally (P9, E17).
+- Trigger when window age >= 5 min **and** swipe tally >= 20 **and** counts in the window = 0.
 - On trigger: set the banner flag for the home screen, and post the notification if none has been posted today.
 
 ## 8. Config values (all in `DetectionConfig.kt`)
@@ -108,4 +108,8 @@ when the timer fires (no scroll event for 300ms):
 | Event notificationTimeout | 100 | engineering default, tune |
 | Yellow threshold | 0.75 of the limit | from context.md |
 | BROKEN_MIN_DURATION_MS | 300000 (5 min) | P5 |
-| BROKEN_MIN_SCROLL_EVENTS | 20 | P5 |
+| BROKEN_MIN_SWIPES | 20 | P9 |
+
+## 9. Text privacy rule (E24)
+
+Text is read **only** from Reels/Shorts viewer nodes (if needed for reel identity) and Chrome's url bar while Chrome is in front. Text is never logged or stored. Only reel IDs are kept, and only in memory. Any new detection signal that needs text from somewhere else must go back to the owner first, because it would break the accessibility description (P20).
