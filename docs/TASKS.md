@@ -30,6 +30,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] JUnit tests for the engine: swipe = +1, snap-back = 0, back-swipe = +1, burst of scroll events = +1
 - [ ] `DayStore` (SQLite): count per day per surface
 - [ ] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
+- [ ] Heartbeat: `active_day` table, today's date written on connect and on the first event of each day (P23, E27)
 - [ ] Debug log: stop recording which other apps are opened; just "left to another app" (E24)
 - [ ] Debug screen shows today's count per surface (temporary, until the pill exists)
 
@@ -63,10 +64,9 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 
 - [ ] Session timer (screen off, idle, viewer close)
 - [ ] Time per day per surface in `DayStore`
-- [ ] Track the first day the service ran (for E21)
 - [ ] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range
 - [ ] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17)
-- [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days included
+- [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked
 
 **How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes, and those 2 minutes are counted. On day 1 the projections say "Projections unlock after 3 days". Check the numbers against a hand calculation once they unlock.
 
@@ -96,3 +96,15 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] Skip steps that don't apply (E11, P21)
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.
+
+## Release checklist (before sharing any APK)
+
+Run this for every APK that leaves your phone, whatever the milestone.
+
+- [ ] Read the accessibility description (`app/src/main/res/values/strings.xml`, `a11y_description`) sentence by sentence and confirm each one is true **of this build** (P25). Check in particular:
+  - "counts … in Instagram, YouTube and Chrome": are all three surfaces built? (Chrome arrives in M6)
+  - "shows your count at the top of the screen": is the pill built? (M3)
+  - "does not read your messages": does the code read text only where E24 allows?
+  - "collect personal data": does the debug log record which apps are opened? (Removed in M2)
+  - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest; `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
+- [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.

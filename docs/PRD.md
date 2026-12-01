@@ -87,6 +87,7 @@ Shown only inside the app, never on the pill. All numbers are computed from stor
 - [ ] Shows the split by app (Instagram, YouTube, Chrome) for today and for the selected trend range (P18).
 - [ ] Time: the timer runs while a viewer is open and pauses when the screen turns off or after about 2 minutes with no swipe. Time up to the pause counts (P4).
 - [ ] Projections (P16, P17, E21, E22):
+  - A day of data = an ended day on which the service was running (P23). Days without a heartbeat are left out; zero-reel days with the service running count as 0.
   - Fewer than 3 days of data: show only "Projections unlock after 3 days".
   - 3–6 days: average the available days and show "Based on N days".
   - 7+ days: average the last 7 days.
