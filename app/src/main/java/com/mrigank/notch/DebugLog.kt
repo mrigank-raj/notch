@@ -1,4 +1,4 @@
-package com.notch.app
+package com.mrigank.notch
 
 import android.util.Log
 import java.text.SimpleDateFormat

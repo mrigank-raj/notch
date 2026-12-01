@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.notch.app"
+    namespace = "com.mrigank.notch"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.notch.app"
+        applicationId = "com.mrigank.notch"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

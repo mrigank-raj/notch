@@ -14,9 +14,9 @@
    ├──► Counter ──► DayStore (SQLite) ◄── StatsActivity
    ├──► SessionTimer ──► DayStore
    ├──► PillOverlay (TYPE_ACCESSIBILITY_OVERLAY, owned by the service)
-   └──► BrokenDetectionWatch ──► PillOverlay flag (location TBD, OQ-18)
+   └──► BrokenDetectionWatch ──► banner on home (stats) screen + max 1 notification/day
 
- Settings (SharedPreferences): daily limit, onboarding done, nudge-shown-for-date
+ Settings (SharedPreferences): daily limit, onboarding done, nudge-shown-for-date, broken-alert-notified-for-date
  OnboardingActivity: first launch only
 ```
 
@@ -39,7 +39,7 @@ Everything runs in **one process**, so components talk through plain Kotlin call
 | **SessionTimer** | Accumulates viewer time. Pauses on screen off or after 2 minutes idle. | `BroadcastReceiver` for `ACTION_SCREEN_OFF`/`ON`, registered inside the service | M5 |
 | **StatsActivity** | Today, trend bar chart, time, projections. | `Activity`, a custom `View` with `Canvas` for bars | M5 |
 | **Chrome support** | Reads the url bar node text, matches URL patterns, falls back to settled swipes. | `AccessibilityNodeInfo.findAccessibilityNodeInfosByViewId` | M6 |
-| **BrokenDetectionWatch** | Counts swipes vs counted reels over a time window. | none | M7 |
+| **BrokenDetectionWatch** | Tracks scroll events vs counts per app window (DETECTION.md §7b). | `NotificationManager`, `NotificationChannel`, `POST_NOTIFICATIONS` (Android 13+) | M7 |
 | **OnboardingActivity** | The 6 steps. | `Settings.ACTION_APPLICATION_DETAILS_SETTINGS`, `ACTION_ACCESSIBILITY_SETTINGS`, `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | M8 |
 
 ## Libraries: none

@@ -42,8 +42,8 @@ when the timer fires (no scroll event for 300ms):
     # half-swipe that snaps back → id == lastReelId → no count
 ```
 
-- **Viewer opens:** `lastReelId` is set to the reel on screen. Whether that first reel counts is **OQ-1**.
-- **Viewer closes:** `lastReelId` is reset. Re-entering the viewer is treated as a fresh open.
+- **Viewer opens:** `lastReelId` is set to the reel on screen and that reel **counts +1** (P1).
+- **Viewer closes:** `lastReelId` is reset. Re-entering the viewer is a fresh open, so the reel on screen counts again (E14).
 - SETTLE_MS is a config value and may need tuning per surface after on-device testing.
 
 ## 4. Chrome
@@ -53,9 +53,9 @@ when the timer fires (no scroll event for 300ms):
 - **Risk (UNVERIFIED):** recent Chrome versions may show only the domain in the url bar when it isn't focused, not the full path. If so, the URL cannot give a reel ID, and Chrome would depend entirely on the fallback. We'll check this on device.
 - **URL patterns** (all **UNVERIFIED**, regexes in config):
   - `instagram.com/reels/<id>` (from context.md)
-  - `instagram.com/reel/<id>` (singular, also seen for single-reel links; whether it is in scope is **OQ-19**)
+  - `instagram.com/reel/<id>` (singular, used for single-reel links; in scope per E13)
   - `youtube.com/shorts/<id>` and `m.youtube.com/shorts/<id>`
-- **Rule:** URL matches a pattern → the viewer is open, and reel identity = the captured `<id>`. A new `<id>` adds 1.
+- **Rule:** URL matches a pattern → the viewer is open, and reel identity = the captured `<id>`. The first matched `<id>` adds 1 (P1), and each new `<id>` adds 1.
 - **Address bar hidden while scrolling:** if the url bar node is missing or unreadable, **and** the last known URL matched a pattern, use the settled-swipe fallback (§3, option 3) on Chrome's scroll events. When the URL is readable again, adopt its ID as `lastReelId` **without** counting, so the fallback and the URL don't double-count the same reel.
 - Chrome is accepted as approximate.
 
@@ -66,21 +66,29 @@ when the timer fires (no scroll event for 300ms):
   - `TYPE_WINDOW_STATE_CHANGED` from another package that is a real app (home launcher, another app)
   - the viewer ID is no longer present, or the Chrome URL no longer matches
   - the screen turns off
-- **Ignore these** (don't hide the pill): events from the keyboard (IME), System UI (notification shade, volume panel) and our own package. **UNVERIFIED** whether pulling down the notification shade should hide the pill. It's a product question, logged as **OQ-20**. The ignore list lives in config.
+- **Ignore these** (don't hide the pill): events from the keyboard (IME), System UI (notification shade, volume panel) and our own package. Whether pulling down the notification shade should hide the pill is a product question, **OQ-20**. The ignore list lives in config.
 
 ## 6. Time tracking
 
 - Runs while a viewer is open **and** the screen is on **and** the last swipe was less than IDLE_PAUSE_MS (120,000ms, from "about 2 minutes") ago.
 - Pauses on: screen off (`ACTION_SCREEN_OFF`), viewer closed, or idle timeout.
 - Resumes on: the next swipe inside an open viewer, or the viewer reopening.
-- Whether the idle 2 minutes before the pause are counted is **OQ-11**. Until that's answered, the planned default is to count them up to the pause and log the choice.
+- The time up to the pause **counts** (P4). The timer stops at the moment the idle limit is hit, so the idle minutes before it are kept.
 - Time is attributed to the surface whose viewer is open.
 - At midnight, a running interval is split between the two days.
 
 ## 7. Day boundary
 
 - Day key = local date (`yyyy-MM-dd`, device timezone), computed when each count or time chunk is written.
-- At midnight the next write goes to the new day. The pill reads today's total, so it shows 0 after midnight on the next update (see **OQ-9**).
+- At midnight the next write goes to the new day. The pill reads today's total, so it switches to the new day's count on its next update. Nudge state is per date (E9).
+
+## 7b. Broken-detection watch (M7, P5 + E15)
+
+- Instagram and YouTube **apps** only.
+- Window starts when the package comes to the foreground, and restarts on leaving it or on any count.
+- Each raw `TYPE_VIEW_SCROLLED` from that package adds 1 to the window's scroll tally.
+- Trigger when window age >= 5 min **and** scroll tally >= 20 **and** counts in the window = 0.
+- On trigger: set the banner flag for the home screen, and post the notification if none has been posted today.
 
 ## 8. Config values (all in `DetectionConfig.kt`)
 
@@ -99,4 +107,5 @@ when the timer fires (no scroll event for 300ms):
 | IDLE_PAUSE_MS | 120000 | from context.md |
 | Event notificationTimeout | 100 | engineering default, tune |
 | Yellow threshold | 0.75 of the limit | from context.md |
-| Broken-detection thresholds | TBD | **OQ-18** |
+| BROKEN_MIN_DURATION_MS | 300000 (5 min) | P5 |
+| BROKEN_MIN_SCROLL_EVENTS | 20 | P5 |

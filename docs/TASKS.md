@@ -5,6 +5,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 ## M1: Logging service + debug screen
 
 - [x] Gradle project: AGP 8.13.0, Kotlin 2.2.20, compileSdk 36, minSdk 26, no dependencies
+- [x] App ID / package renamed to `com.mrigank.notch` (P7)
 - [x] `DetectionConfig.kt` with the three package names and the event timeout
 - [x] `NotchAccessibilityService`: listens to all apps and logs events from the three targets, plus window changes from any app
 - [x] For each logged event: package, event type, source view ID, class name, and for scroll events: from/to index, item count, scroll delta
@@ -30,7 +31,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] `DayStore` (SQLite): count per day per surface
 - [ ] Debug screen shows today's count per surface (temporary, until the pill exists)
 
-**How to test on the phone:** swipe exactly 20 reels in Instagram and 20 shorts in YouTube. The debug screen should show 20 (±1) each. Half-swipe 5 times: no change. Force-stop the app and reopen it: the counts persist.
+**How to test on the phone:** open Reels and swipe exactly 20 times in Instagram, then the same in YouTube Shorts. The debug screen should show 21 (±1) each, since the first reel counts. Half-swipe 5 times: no change. Force-stop the app and reopen it: the counts persist.
 
 ## M3: Pill overlay
 
@@ -47,7 +48,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] Pill colours green/yellow/red
 - [ ] One-time nudge: pill expands for a few seconds, plus vibration
 
-**How to test on the phone:** set the limit to 4. Swipe: reels 1–2 green, 3–4 yellow, 5 red plus the nudge and vibration, 6+ red with no nudge. Try to raise the limit: the Save button stays disabled for 30s and rejects a wrong phrase. Lower it: it applies immediately.
+**How to test on the phone:** set the limit to 4. Open Reels and swipe: reels 1-2 green, 3-4 yellow (4 = limit, still yellow), 5 red plus the nudge and vibration, 6+ red with no nudge. Try to raise the limit: the Save button stays disabled for 30s and rejects a wrong phrase. Lower it: it applies immediately.
 
 ## M5: Stats screen
 
@@ -68,16 +69,19 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 
 ## M7: Broken-detection alert
 
-- [ ] Track swipes vs counts per window
-- [ ] Show the flag when the thresholds trip (OQ-18)
+- [ ] Thresholds in `DetectionConfig` (5 min, 20 scroll events)
+- [ ] Watch per DETECTION.md §7b
+- [ ] Banner on the home (stats) screen
+- [ ] At most one notification per day (permission timing: OQ-23)
 
-**How to test on the phone:** temporarily put a wrong viewer ID in config, then scroll Reels for the threshold time. The flag appears. Restore the correct ID: it doesn't appear during normal use.
+**How to test on the phone:** temporarily put a wrong viewer ID in config, then scroll Reels for 5+ minutes. The banner appears on the home screen and one notification arrives. Trigger it again the same day: no second notification. Restore the correct ID: no banner during normal use.
 
 ## M8: Onboarding
 
 - [ ] 6 screens per `context.md`
 - [ ] Deep links: App info, Accessibility settings, battery optimisation
 - [ ] Final step completes when the pill appears
-- [ ] Launcher goes to onboarding the first time, then stats. The debug screen gets hidden (OQ-17).
+- [ ] Launcher goes to onboarding the first time, then stats. Debug screen opens by long-pressing the title (E12).
+- [ ] Skip steps that don't apply (E11)
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 6 steps. Reopen the app: onboarding is not shown again.

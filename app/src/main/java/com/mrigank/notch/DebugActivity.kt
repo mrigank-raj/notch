@@ -1,4 +1,4 @@
-package com.notch.app
+package com.mrigank.notch
 
 import android.app.Activity
 import android.content.ClipData

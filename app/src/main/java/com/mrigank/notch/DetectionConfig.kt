@@ -1,4 +1,4 @@
-package com.notch.app
+package com.mrigank.notch
 
 /**
  * The ONLY place for detection rules: package names, view IDs, URL patterns, timing values.
