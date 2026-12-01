@@ -1,0 +1,80 @@
+package com.notch.app
+
+import android.accessibilityservice.AccessibilityService
+import android.os.Build
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * M1: logs only. No counting, no overlay.
+ * Logs every event from the target apps, plus window changes from any app (so we can see "leaving").
+ */
+class NotchAccessibilityService : AccessibilityService() {
+
+    private var lastSnapshotAt = 0L
+
+    override fun onServiceConnected() {
+        serviceInfo = serviceInfo.apply {
+            notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS
+        }
+        running = true
+        DebugLog.add("service connected")
+    }
+
+    override fun onAccessibilityEvent(e: AccessibilityEvent) {
+        val pkg = e.packageName?.toString() ?: return
+        if (pkg == packageName) return
+        val type = e.eventType
+        val typeName = AccessibilityEvent.eventTypeToString(type)
+
+        if (pkg !in DetectionConfig.TARGET_PACKAGES) {
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                DebugLog.add("$pkg $typeName cls=${e.className}")
+            }
+            return
+        }
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && !DebugLog.verbose) return
+
+        val line = StringBuilder("$pkg $typeName id=${e.source?.viewIdResourceName} cls=${e.className}")
+        if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            line.append(" from=${e.fromIndex} to=${e.toIndex} items=${e.itemCount}")
+            if (Build.VERSION.SDK_INT >= 28) line.append(" dy=${e.scrollDeltaY}")
+        }
+        DebugLog.add(line.toString())
+
+        val snapshotWorthy = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            type == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        if (snapshotWorthy && e.eventTime - lastSnapshotAt >= SNAPSHOT_THROTTLE_MS) {
+            lastSnapshotAt = e.eventTime
+            DebugLog.add("  on screen [$pkg:id/…]: ${viewIdsOnScreen(pkg)}")
+        }
+    }
+
+    /** All distinct view IDs in the active window, in screen-tree order. Own-package prefix stripped. */
+    private fun viewIdsOnScreen(pkg: String): String {
+        val root = rootInActiveWindow ?: return "(no active window)"
+        val ids = LinkedHashSet<String>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>().apply { addLast(root) }
+        var visited = 0
+        while (stack.isNotEmpty() && visited++ < MAX_NODES) {
+            val node = stack.removeLast()
+            node.viewIdResourceName?.let { ids += it.removePrefix("$pkg:id/") }
+            for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let(stack::addLast)
+        }
+        return if (ids.isEmpty()) "(no view IDs)" else ids.joinToString(", ")
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onDestroy() {
+        running = false
+        DebugLog.add("service destroyed")
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile var running = false
+        private const val SNAPSHOT_THROTTLE_MS = 1000L // debug-only, not a detection rule
+        private const val MAX_NODES = 3000             // guard against huge trees
+    }
+}

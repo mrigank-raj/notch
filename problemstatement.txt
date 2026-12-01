@@ -1,0 +1,28 @@
+NOTCH: PROBLEM STATEMENT
+
+The problem
+Short-form video (Instagram Reels, YouTube Shorts) is built for endless scrolling. There is no natural stopping point, and people have almost no sense of how much they actually watch. Android's Digital Wellbeing shows total app time, but not how many reels you watched, and it only tells you after the damage is done. Nothing gives you a live, visible count while you are scrolling.
+
+Who it is for
+Anyone on Android who feels they lose too much time to reels and shorts and wants a visible, in-the-moment check on it. First user is the builder himself.
+
+What we are building
+A native Android app (sideloaded APK, not on Play Store for now) that:
+1. Counts every reel/short you swipe through, live, in the Instagram app, the YouTube app, and Instagram/YouTube inside Chrome.
+2. Shows the count in a small pill at the top of the screen (dynamic-island style) as soon as Reels or Shorts opens, and hides it when you leave.
+3. Lets you set a daily limit. The pill is green, turns yellow at 75% of the limit, and red after the limit, with a one-time nudge when you cross it.
+4. Shows daily trends and the real cost of the habit in time (hours today, projected hours per year, waking days of life) inside the app.
+
+Why it matters
+A live number in front of your eyes interrupts autopilot scrolling in a way that a weekly report never does. Turning reels into hours and days of life makes the cost concrete.
+
+Success for v1
+- The count matches reality within a small margin on the builder's own phone across all three surfaces.
+- The pill appears within about a second of opening Reels/Shorts and never shows outside them.
+- The builder sees his daily reel count go down over the first few weeks of use.
+
+Out of scope for v1
+- Play Store release
+- Blocking apps or reels outright
+- Accounts, cloud sync, social features
+- Browsers other than Chrome, the Instagram PWA, desktop mode

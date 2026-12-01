@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Notch</string>
+    <!-- Placeholder wording, see OQ-21 -->
+    <string name="a11y_description">Notch counts the reels and shorts you watch, to show you a live count. Nothing leaves your phone.</string>
+</resources>
