@@ -6,6 +6,12 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 None right now. New questions get added here as they come up.
 
+## Later (v2)
+
+| # | Question | Why it matters |
+|---|---|---|
+| OQ-24 | Other apps' overlays (e.g. YourHour's timer) can sit exactly where the pill is, top-centre. Should Notch detect them and move, or offer a position setting? v1: no special handling (P31). | Other users may run similar apps; the two would overlap. |
+
 ## Closed
 
 | # | Question | Answer | Decided by | Date |

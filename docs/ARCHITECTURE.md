@@ -33,12 +33,12 @@ Everything runs in **one process**, so components talk through plain Kotlin call
 | **DetectionEngine** | State machine: current surface, in-viewer yes/no, last reel identity, settle timer. Pure Kotlin, so it can be unit-tested on the PC. | `Handler`, for the 300ms settle (injected, so tests can fake time) | M2 |
 | **Counter** | Applies +1 to today and the surface, handles the midnight rollover, and notifies the pill. | none | M2 |
 | **DayStore** | One table: `day (date TEXT, surface TEXT, count INT, seconds INT, PRIMARY KEY(date, surface))`. | `SQLiteOpenHelper` (platform) | M2 |
-| **PillOverlay** | Draws, colours, shows and hides the pill. Expands it for the nudge. | `WindowManager.addView` with `TYPE_ACCESSIBILITY_OVERLAY`, `Vibrator` | M3, M4 |
-| **Settings** | Daily limit, onboarding flag, last nudge date. | `SharedPreferences` | M4 |
-| **LimitActivity** | Lower the limit instantly; raise it after a 30s wait plus a typed phrase. | `Activity`, `EditText`, `Handler` | M4 |
-| **SessionTimer** | Accumulates viewer time. Pauses on screen off or after 2 minutes idle. | `BroadcastReceiver` for `ACTION_SCREEN_OFF`/`ON`, registered inside the service | M5 |
-| **StatsActivity** | Today, trend bar chart, time, projections. | `Activity`, a custom `View` with `Canvas` for bars | M5 |
-| **Chrome support** | Reads the url bar node text, matches URL patterns, falls back to settled swipes. | `AccessibilityNodeInfo.findAccessibilityNodeInfosByViewId` | M6 |
+| **PillOverlay** | Draws, colours, shows and hides the pill. Expands it for the nudge. | `WindowManager.addView` with `TYPE_ACCESSIBILITY_OVERLAY`, `Vibrator` | M4, M5 |
+| **Settings** | Daily limit, onboarding flag, last nudge date. | `SharedPreferences` | M5 |
+| **LimitActivity** | Lower the limit instantly; raise it after a 30s wait plus a typed phrase. | `Activity`, `EditText`, `Handler` | M5 |
+| **SessionTimer** | Accumulates viewer time. Pauses on screen off or after 2 minutes idle. | `BroadcastReceiver` for `ACTION_SCREEN_OFF`/`ON`, registered inside the service | M6 |
+| **StatsActivity** | Today, trend bar chart, time, projections. | `Activity`, a custom `View` with `Canvas` for bars | M6 |
+| **Chrome support** | Reads the url bar node text, matches URL patterns, falls back to settled swipes. | `AccessibilityNodeInfo.findAccessibilityNodeInfosByViewId` | M3 |
 | **BrokenDetectionWatch** | Tracks scroll events vs counts per app window (DETECTION.md §7b). | `NotificationManager`, `NotificationChannel`, `POST_NOTIFICATIONS` (Android 13+) | M7 |
 | **OnboardingActivity** | The 6 steps. | `Settings.ACTION_APPLICATION_DETAILS_SETTINGS`, `ACTION_ACCESSIBILITY_SETTINGS`, `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | M8 |
 
@@ -66,5 +66,5 @@ Everything runs in **one process**, so components talk through plain Kotlin call
 
 - **Restricted settings (Android 13+):** for sideloaded APKs, the accessibility toggle can be greyed out until *App info → ⋮ → Allow restricted settings*. I believe installs from Android Studio (`adb install`) are **not** restricted, but I haven't verified this on your phone. Android 15 widened where restrictions apply.
 - **Battery managers:** Xiaomi/MIUI/HyperOS, Realme/ColorOS and Oppo can kill or freeze accessibility services. Steps differ by OEM and OS version. M8 handles the standard Android battery optimisation intent only; OEM "autostart" screens have no standard intent.
-- **`TYPE_ACCESSIBILITY_OVERLAY`:** available since API 22 and needs no overlay permission. Whether it can draw *over the status bar / notch area* varies by device and cutout mode. To be verified in M3.
+- **`TYPE_ACCESSIBILITY_OVERLAY`:** available since API 22 and needs no overlay permission. Whether it can draw *over the status bar / notch area* varies by device and cutout mode. To be verified in M4. Other apps' overlays can sit in the same spot (OQ-24).
 - **Accessibility event detail:** whether Instagram/YouTube fill `fromIndex`/`toIndex` on scroll events, and whether their nodes have view IDs at all, is **unknown**. M1 exists to find out.

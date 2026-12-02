@@ -2,6 +2,14 @@
 
 One milestone at a time. Each one ends with on-phone testing and your sign-off before the next starts.
 
+**Order changed on 2026-12-02 (P30, E30):** Chrome moved from M6 to M3, right after app counting. Old numbers → new: pill M3→M4, limit M4→M5, stats M5→M6, Chrome M6→M3. Decision entries dated before this change use the old numbers.
+
+## Testing rules
+
+- **Privacy (P29):** if a personal screen (call, messages, notifications) appears during a test, discard those frames and logs. Don't analyse them.
+- Never run `uiautomator dump` while counting is being tested: it disconnects Notch's accessibility service for 2–10s.
+- Drive the phone only when you've confirmed you're not using it.
+
 ## M1: Logging service + debug screen
 
 - [x] Gradle project: AGP 8.13.0, Kotlin 2.2.20, compileSdk 36, minSdk 26, no dependencies
@@ -12,39 +20,51 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] On window change and scroll in a target app (max once per second): snapshot all view IDs on screen
 - [x] `DebugLog`: last 1000 lines in memory, mirrored to Logcat (tag `Notch`)
 - [x] `DebugActivity`: service status, Accessibility settings button, Refresh, Copy, Clear, Verbose toggle
-- [ ] You: install, enable, scroll Instagram Reels / YouTube Shorts / Chrome, and paste the logs back to me
+- [x] adb test run #1 (2026-12-02): YouTube app viewer IDs and Chrome + Instagram verified; findings in `DetectionConfig`
+- [x] Approved `DetectionConfig` changes applied, with device and app version on each (P28)
+- [x] Discovery tweak (P26, E28): event batching 0ms; settled snapshot logs viewer-only text; Chrome url bar changes always logged
+- [ ] Rerun: Instagram app (waiting for the app to be installed and YourHour turned off)
+- [ ] Rerun: Chrome + YouTube
+- [ ] Human half-swipe test on Shorts (owner swipes, I log)
+- [ ] Pick the YouTube reel-identity signal from the discovery logs, or apply the P26 fallback
 
-**How to test on the phone:**
-1. Open the project in Android Studio, sync it, plug in the phone (USB debugging on), and press Run.
-2. Notch opens showing "Service: OFF". Tap **Accessibility settings** → Notch → turn it on. If the toggle is greyed out: App info → ⋮ → Allow restricted settings, then try again.
-3. Go back to Notch. It should show "Service: RUNNING".
-4. Open the Instagram feed for 5s → Reels → swipe 5 reels slowly → do 1 half-swipe → go back to the feed. Return to Notch → **Copy** → paste the log to me.
-5. **Clear**, then repeat step 4 in YouTube (Home → Shorts → 5 swipes → back).
-6. **Clear**, then in Chrome open `youtube.com/shorts` and swipe 5. Then `instagram.com/reels` and swipe 5. Copy and paste.
-7. Optional: turn on Verbose and repeat one surface (shows content-changed events).
+**How to test on the phone:** run by me over adb (see the testing rules), then the 2-minute human half-swipe test.
 
-## M2: Counting for the Instagram and YouTube apps, saved daily
+## M2: Counting for the YouTube and Instagram apps, saved daily
 
-- [ ] Put the real viewer IDs and reel-identity signal (from M1 logs) into `DetectionConfig`
-- [ ] `DetectionEngine`: viewer open/close plus the settle rule
-- [ ] JUnit tests for the engine: swipe = +1, snap-back = 0, back-swipe = +1, burst of scroll events = +1
+- [ ] `DetectionEngine`: viewer open/close (viewer IDs) plus the settle rule
+- [ ] YouTube: reel identity if M1 found one; otherwise one settled burst on `reel_player_underlay` = one swipe, accepting the half-swipe overcount (P26)
+- [ ] Instagram app: viewer IDs and identity from the rerun
+- [ ] "Left the viewer" uses the active-window ownership check, never the event's package alone (P27, E31)
+- [ ] Decide the final event batching value (E28)
+- [ ] JUnit tests for the engine: swipe = +1, burst of scroll events = +1, back-swipe = +1, first reel = +1, snap-back = 0 (only if an identity signal exists), overlay-app window event while in viewer = no close
 - [ ] `DayStore` (SQLite): count per day per surface
 - [ ] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
 - [ ] Heartbeat: `active_day` table, today's date written on connect and on the first event of each day (P23, E27)
 - [ ] Debug log: stop recording which other apps are opened; just "left to another app" (E24)
 - [ ] Debug screen shows today's count per surface (temporary, until the pill exists)
 
-**How to test on the phone:** open Reels and swipe exactly 20 times in Instagram, then the same in YouTube Shorts. The debug screen should show 21 (±1) each, since the first reel counts. Half-swipe 5 times: no change. Force-stop the app and reopen it: the counts persist.
+**How to test on the phone:** open Shorts and swipe exactly 20 times; the debug screen shows 21 (±1), since the first reel counts. Same in Instagram Reels. Half-swipes: no change if an identity signal was found, otherwise each may count (accepted, P26). With an overlay app's timer showing, counting and viewer state are unaffected. Force-stop and reopen: the counts persist.
 
-## M3: Pill overlay
+## M3: Chrome support (primary surface for the owner, P30)
 
-- [ ] `PillOverlay` with `TYPE_ACCESSIBILITY_OVERLAY`, top-centre, showing today's count
-- [ ] Show/hide driven by the engine's viewer open/close
-- [ ] Ignore list for IME and System UI (the shade keeps the pill, P19)
+- [x] Verify the url bar ID and what text it shows (done in the M1 test: host + path, no scheme)
+- [ ] Listen for url bar content-changed events in Chrome; match `CHROME_REEL_URLS`; the first ID counts, and each new ID counts
+- [ ] Hidden-address-bar fallback (settled swipes) without double counting (DETECTION.md §4)
+- [ ] Chrome counts saved under the Chrome surface in `DayStore`
+- [ ] JUnit tests: URL parsing for every verified pattern; same ID twice = +1; fallback then URL reappears = no double count
 
-**How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts.
+**How to test on the phone:** in Chrome, open `instagram.com/reels` and swipe 20. Expect 21 (±1): Instagram web fires one url bar change per swipe. Then `youtube.com/shorts`, swipe 20, expect 21 (±a few, approximate). Go to another site: no more counting.
 
-## M4: Daily limit, colours, nudge, raise friction
+## M4: Pill overlay
+
+- [ ] `PillOverlay` with `TYPE_ACCESSIBILITY_OVERLAY`, top-centre like a dynamic island (P31), showing today's count
+- [ ] Show/hide driven by the engine's viewer open/close, on all three surfaces
+- [ ] Ignore list for IME and System UI (the shade keeps the pill, P19); never hide because of overlay apps (P27)
+
+**How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts and Chrome + Instagram.
+
+## M5: Daily limit, colours, nudge, raise friction
 
 - [ ] Settings storage: standing limit (default 50, range 5–500), pending raise from tomorrow, today-only raise (E18)
 - [ ] Standing limit screen: lowering applies instantly (clears today's raise); raising applies from tomorrow
@@ -60,7 +80,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 4. Raise the standing limit to 60: today's limit doesn't change. Tomorrow it shows 60.
 5. Typing 4 or 501: rejected.
 
-## M5: Stats screen
+## M6: Stats screen
 
 - [ ] Session timer (screen off, idle, viewer close)
 - [ ] Time per day per surface in `DayStore`
@@ -69,14 +89,6 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked
 
 **How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes, and those 2 minutes are counted. On day 1 the projections say "Projections unlock after 3 days". Check the numbers against a hand calculation once they unlock.
-
-## M6: Chrome support
-
-- [ ] Verify the url bar ID and what text it shows
-- [ ] URL patterns in config; count reel ID changes
-- [ ] Hidden-address-bar fallback without double counting
-
-**How to test on the phone:** in Chrome, open `youtube.com/shorts`, swipe 20. Expect 20 (±a few, approximate). Same for `instagram.com/reels`. The pill hides when you go to another site.
 
 ## M7: Broken-detection alert
 
@@ -102,9 +114,10 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 Run this for every APK that leaves your phone, whatever the milestone.
 
 - [ ] Read the accessibility description (`app/src/main/res/values/strings.xml`, `a11y_description`) sentence by sentence and confirm each one is true **of this build** (P25). Check in particular:
-  - "counts … in Instagram, YouTube and Chrome": are all three surfaces built? (Chrome arrives in M6)
-  - "shows your count at the top of the screen": is the pill built? (M3)
+  - "counts … in Instagram, YouTube and Chrome": are all three surfaces built? (Chrome arrives in M3)
+  - "shows your count at the top of the screen": is the pill built? (M4)
   - "does not read your messages": does the code read text only where E24 allows?
-  - "collect personal data": does the debug log record which apps are opened? (Removed in M2)
+  - "collect personal data": does the debug log record which apps are opened (removed in M2), or any viewer text (E28 discovery logging, which must be removed)?
   - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest; `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
+- [ ] E28 discovery code (`viewerText` in the service) is removed, and event batching is set to its final value.
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.
