@@ -118,6 +118,9 @@ Chrome counting itself moved into M2 (P36).
 - [x] Pill colours green/yellow/red against today's limit (E59)
 - [x] Nudge: 4s expand, "Limit crossed. {count} reels today", one 300ms vibration; one per limit crossed (E23, E60)
 - [x] JUnit tests: phrase matching, today's limit resolution, colours, nudge-once-per-limit (10 tests; 34 total)
+- [x] Pill moved to the content area, ~17% down (P51); verified on Shorts (red at 384/385 vs limit 50; nudge for 50 saved)
+- [ ] Position screenshots on Chrome and Instagram Reels (phone was in use)
+- [ ] Nudge redesign: on hold, owner decision pending
 - [ ] Owner's on-phone test (below)
 
 **How to test on the phone:** set the standing limit to 5 (the minimum).

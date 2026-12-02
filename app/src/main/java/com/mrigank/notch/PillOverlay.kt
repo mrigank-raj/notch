@@ -11,17 +11,21 @@ import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 
 /**
- * The dynamic-island pill: "▶ count" for today (P3, P46), top-centre in the status bar (P31). Drawn as
+ * The pill: "▶ count" for today (P3, P46), horizontally centred in the content area, ~17% down the screen (P51),
+ * where the eyes are after each swipe. Drawn as
  * TYPE_ACCESSIBILITY_OVERLAY, so no "display over other apps" permission (L9). Not touchable: taps go through.
  * Background = state colour (P47, L16): green / yellow / red against today's limit. Nudge: expands with a message (P13).
  */
 class PillOverlay(private val service: AccessibilityService) {
+
+    // --- Position: the only values to tune (P51) ---
+    /** Pill centre as a fraction of the screen's long side, from the top. 0.17 ≈ 408 px on NP1 (2400 px). */
+    private val centreFromTop = 0.17f
 
     private val wm = service.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -32,7 +36,7 @@ class PillOverlay(private val service: AccessibilityService) {
     private var shown = false
     private var lastCount = -1
     private var nudging = false
-    private val maxPillWidth = (120 * dp).toInt()
+    private val maxPillWidth = (160 * dp).toInt()
     private val bg = GradientDrawable()
 
     private val pill = TextView(service).apply {
@@ -40,7 +44,7 @@ class PillOverlay(private val service: AccessibilityService) {
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         minWidth = (72 * dp).toInt()
-        maxWidth = maxPillWidth // keeps clear of the clock and status icons (E57); lifted during a nudge
+        maxWidth = maxPillWidth // lifted during a nudge
         maxLines = 1
         setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
         background = bg.apply { cornerRadius = pillHeight / 2f }
@@ -114,20 +118,15 @@ class PillOverlay(private val service: AccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = ((statusBarHeightPx() - pillHeight) / 2 - popPadV).coerceAtLeast(0) // pill centred in the status bar
+        y = ((screenLongSidePx() * centreFromTop) - pillHeight / 2f - popPadV).toInt().coerceAtLeast(0)
         if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
     }
 
-    private fun statusBarHeightPx(): Int =
-        if (Build.VERSION.SDK_INT >= 30) {
-            wm.maximumWindowMetrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
-        } else {
-            // ponytail: framework dimen lookup for API < 30; 24dp default if it's missing.
-            service.resources.getIdentifier("status_bar_height", "dimen", "android")
-                .takeIf { it != 0 }?.let(service.resources::getDimensionPixelSize) ?: (24 * dp).toInt()
-        }
+    private fun screenLongSidePx(): Int =
+        if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { maxOf(it.width(), it.height()) }
+        else service.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
 
     private companion object {
         const val HIDE_DEBOUNCE_MS = 400L

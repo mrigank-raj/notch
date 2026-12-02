@@ -44,6 +44,14 @@ class LimitsTest {
         assertEquals(PillColour.RED, pillColour(51, 50))
     }
 
+    @Test fun `owner report - 382 reels with the default limit 50 is red, and so is the nudge`() {
+        val limit = LimitState().limitOn(d1)                        // default, nothing saved yet
+        assertEquals(50, limit)
+        assertEquals(PillColour.RED, pillColour(382, limit))        // pill
+        assertTrue(shouldNudge(383, limit, emptySet()))             // next counted reel nudges...
+        assertEquals(PillColour.RED, pillColour(383, limit))        // ...in red
+    }
+
     // --- standing limit (P12, E18) ---
     @Test fun `lowering the standing limit applies today and cancels a today-only raise`() {
         val s = LimitState(standing = 50).raiseToday(80, d1).setStanding(30, d1)
