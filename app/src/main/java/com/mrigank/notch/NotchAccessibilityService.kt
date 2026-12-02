@@ -102,6 +102,7 @@ class NotchAccessibilityService : AccessibilityService() {
             else -> return
         }
         val wasOpen = engine.openApp
+        if (surface != null) DebugLog.add("observe ${surface.key}: identity ${if (identity == null) "MISSING" else "ok"}, jump=$pageJump") // no text (P34)
         if (engine.observe(surface, identity, pageJump, SystemClock.uptimeMillis())) {
             handler.postDelayed(recheck, DetectionConfig.MISSING_IDENTITY_RECHECK_MS)
         }

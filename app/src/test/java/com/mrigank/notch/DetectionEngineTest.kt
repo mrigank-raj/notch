@@ -73,9 +73,31 @@ class DetectionEngineTest {
     @Test fun `snap-back on an ad does not count the ad again`() {
         engine.observe(yt, 1, false, 0)
         engine.observe(yt, null, true, 1000); engine.observe(yt, null, false, 2000) // ad counted: 2
-        assertFalse(engine.observe(yt, null, pageJump = false, nowMs = 3000))      // small touch on the ad
-        assertFalse(engine.observe(yt, null, pageJump = false, nowMs = 4500))
+        assertTrue(engine.observe(yt, null, pageJump = false, nowMs = 3000))       // small touch on the ad: re-check
+        assertFalse(engine.observe(yt, null, pageJump = false, nowMs = 4500))      // still no identity, no jump: 0
         assertEquals(2, counts.size)
+    }
+
+    @Test fun `normal short counts when its identity loads late, even if the jump was not detected (E50)`() {
+        engine.observe(yt, 1, false, 0)
+        assertTrue(engine.observe(yt, null, pageJump = false, nowMs = 1000)) // jump mismeasured, details loading
+        assertFalse(engine.observe(yt, 2, pageJump = false, nowMs = 1500))   // details loaded: new short
+        assertEquals(2, counts.size)
+    }
+
+    @Test fun `identity briefly missing during a snap-back does not count`() {
+        engine.observe(yt, 1, false, 0)
+        engine.observe(yt, null, pageJump = false, nowMs = 1000)
+        engine.observe(yt, 1, pageJump = false, nowMs = 1250)                // same short
+        assertEquals(1, counts.size)
+    }
+
+    @Test fun `no identity and no jump expires without counting and keeps the last short`() {
+        engine.observe(yt, 1, false, 0)
+        engine.observe(yt, null, false, 1000)
+        assertFalse(engine.observe(yt, null, false, 2100))                    // grace over: no jump, no count
+        engine.observe(yt, 1, false, 3000)                                    // same short reappears
+        assertEquals(1, counts.size)
     }
 
     @Test fun `short with no identity (ad) counts once after the grace period (E33)`() {

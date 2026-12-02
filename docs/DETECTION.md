@@ -114,7 +114,7 @@ when the timer fires (no scroll event for 300ms):
 | IDLE_PAUSE_MS | 120000 | from context.md |
 | Event notificationTimeout | 100 | E37 |
 | MISSING_IDENTITY_GRACE_MS / RECHECK_MS | 1000 / 250 | E36 |
-| PAGE_JUMP_MIN_SCREEN_FRACTION | 0.25 (600 px on NP1) | P42; measurements in E49 |
+| PAGE_JUMP_MIN_SCREEN_FRACTION | 0.15 (360 px on NP1) | P42, P44; measurements in E49, E51. Only used when identity is still missing after 1s (E50) |
 | Yellow threshold | 0.75 of the limit | from context.md |
 | BROKEN_MIN_DURATION_MS | 300000 (5 min) | P5 |
 | BROKEN_MIN_SWIPES | 20 | P9 |

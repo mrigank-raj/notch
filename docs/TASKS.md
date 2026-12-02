@@ -55,7 +55,12 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] On-phone test over adb (2026-12-02, log captured to file throughout): see results below
 - [x] Owner's manual YouTube test: 11 swipes + 3 half-swipes → 13 counted. Half-swipes 0 ✅; one slow-loading short counted 3× (+2) → fixed by P42/E48
 - [x] Page-jump rule (0.25 of screen height) + late-identity adoption; 3 new unit tests (20 total) (P42, E48, E49)
-- [ ] adb re-run: normal swipes + 5 fast flicks, report each flick's maxJump; flag any real flick below the threshold before sign-off (P42)
+- [x] adb re-run #1 at 0.25: real swipes measured 569-593 px → not counted (swipes 6, 9). Threshold → 0.15 (P44)
+- [x] Missing identity always re-checks for 1s; normal shorts no longer depend on the jump signal (E50); 23 unit tests
+- [ ] adb re-run #2 (0.15 + E50): 10 swipes + 5 flicks, before/after screenshots for uncounted gestures (interrupted by USB disconnect after swipe 4; to redo)
+- [ ] Owner's 50-reel hand-checked session: within ±5%, no undercount on normal shorts, missing-identity errors lean to overcount (P43)
+
+**M2 sign-off criteria (P43):** ±5% over 50 reels by hand; no undercounting on normal shorts; on ads/slow loads, small errors only, leaning to overcount.
 - [x] Multi-layout config: viewer IDs are a list per app (P40, E47)
 - [ ] Instagram app on-phone count check: in whichever layout the account shows when testing (OQ-28 → P40)
 - [ ] **Investigation, non-blocking (P40):** find the signal for the no-Reels-tab layout (full-screen vertical-swipe reels in the home feed), distinct from inline autoplay in the normal feed. Add it as a new `IG_REELS_VIEWER_IDS` entry once verified

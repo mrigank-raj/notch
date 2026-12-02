@@ -16,6 +16,7 @@ class DetectionEngine(
         private set
     private var lastIdentity: Int? = null
     private var missingSince: Long? = null
+    private var pendingJump = false     // the pending no-identity reel was reached by a page jump (or viewer open)
     private var fallbackCounted = false // the current reel was counted by the fallback (identity was missing)
     private var lastChromeId: Int? = null
 
@@ -35,16 +36,22 @@ class DetectionEngine(
         val opened = surface != openApp
         if (opened) { openApp = surface; lastIdentity = null; missingSince = null; fallbackCounted = false }
 
-        // A page jump while a no-identity reel was pending proves that reel was real (e.g. swiped past an ad fast).
-        if (missingSince != null && pageJump) { missingSince = null; lastIdentity = null; fallbackCounted = false; onCount(surface) }
+        // A page jump while a jumped-to, no-identity reel was pending proves that reel was real (swiped past an ad fast).
+        if (missingSince != null && pageJump) {
+            if (pendingJump) { lastIdentity = null; fallbackCounted = false; onCount(surface) }
+            missingSince = null
+        }
 
         if (identity == null) {
-            if (!opened && !pageJump && missingSince == null) return false // small touch / window event: nothing new
-            val since = missingSince ?: nowMs.also { missingSince = it }
-            if (nowMs - since < missingGraceMs) return true               // maybe still loading: re-check
-            missingSince = null; lastIdentity = null                      // genuinely no identity: fallback (P26, E33)
-            fallbackCounted = true
-            onCount(surface)
+            // Always keep re-checking: identity often loads 0.25-1s after a swipe settles (E50). Counting a normal
+            // short must never depend on the jump signal.
+            if (missingSince == null) { missingSince = nowMs; pendingJump = pageJump || opened }
+            if (nowMs - missingSince!! < missingGraceMs) return true
+            missingSince = null
+            if (pendingJump) {                                    // reached by a real jump, still no identity:
+                lastIdentity = null; fallbackCounted = true       // ad / very slow load -> fallback (P26, E33)
+                onCount(surface)
+            }                                                     // no jump: snap-back or touch; keep lastIdentity
             return false
         }
         missingSince = null
