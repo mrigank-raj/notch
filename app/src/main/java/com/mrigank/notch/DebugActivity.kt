@@ -93,7 +93,7 @@ class DebugActivity : Activity() {
         setBackgroundColor(0xFF2E3A33.toInt())
         val dp = resources.displayMetrics.density
         setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
-        listOf(12 to "Unbothered", 31 to "Side-eye", 44 to "Really?", 63 to "Eye-roll", 78 to "Angry").forEach { (n, name) ->
+        listOf(12 to "Unbothered", 31 to "Side-eye", 44 to "Really?", 59 to "Eye-roll", 78 to "Angry").forEach { (n, name) ->
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
