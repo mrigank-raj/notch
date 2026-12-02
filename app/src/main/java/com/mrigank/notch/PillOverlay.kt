@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -12,16 +13,16 @@ import android.widget.FrameLayout
 
 /**
  * Pill v2 (P52-P57): cartoon eyes + count, top-centre in the status bar, Dynamic Island style. Drawn as
- * TYPE_ACCESSIBILITY_OVERLAY (no overlay permission, L9). Step a: static mood poses; touches still pass through
- * (tap-to-peek arrives in step c).
+ * TYPE_ACCESSIBILITY_OVERLAY (no overlay permission, L9). Step b: mood animations, one frame loop at <= 30 fps that
+ * runs only while the pill is shown (E62). Touches still pass through until tap-to-peek (step c).
  */
 class PillOverlay(private val service: AccessibilityService) {
 
     // --- Position and margins: the only values to tune (P57, P59) ---
     private val dp = service.resources.displayMetrics.density
     private val topGap = (3 * dp).toInt()     // pill top edge, from the top of the screen (spec §3)
-    private val marginH = (12 * dp).toInt()   // transparent room so the pop isn't clipped
-    private val marginBottom = (6 * dp).toInt()
+    private val marginH = (16 * dp).toInt()   // transparent room: pop (1.15x) + shake (5dp) + glow ring (4dp)
+    private val marginBottom = (8 * dp).toInt() // slump (3dp), double take (1.09x), tilt (-3 deg)
 
     private val wm = service.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -30,19 +31,36 @@ class PillOverlay(private val service: AccessibilityService) {
     private var nudging = false
 
     private val pill = PillView(service)
-    private val window = FrameLayout(service).apply {
-        setPadding(marginH, topGap, marginH, marginBottom)
-        clipChildren = false
+    private val popLayer = FrameLayout(service).apply {   // the count pop scales this; mood motion moves the pill inside it
+        clipChildren = false; clipToPadding = false
         addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (PillView.HEIGHT_DP * dp).toInt()))
     }
+    private val window = FrameLayout(service).apply {
+        setPadding(marginH, topGap, marginH, marginBottom)
+        clipChildren = false; clipToPadding = false
+        addView(popLayer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
 
-    private val hideNow = Runnable { if (shown) { wm.removeView(window); shown = false } }
+    /** The only animation clock: runs while shown, stops on hide (battery, E62). */
+    private val frame = object : Runnable {
+        override fun run() {
+            pill.tick(SystemClock.uptimeMillis())
+            handler.postDelayed(this, FRAME_MS)
+        }
+    }
+
+    private val hideNow = Runnable {
+        handler.removeCallbacks(frame)
+        if (shown) { wm.removeView(window); shown = false }
+    }
 
     fun show(count: Int, mood: Mood) {
         handler.removeCallbacks(hideNow)
-        if (nudging) pill.eyes.pose = EyePose.rest(mood) else pill.show(count, mood)
+        pill.setMood(mood, SystemClock.uptimeMillis())
+        if (!nudging) pill.count.text = count.toString()
         if (!shown) {
             wm.addView(window, params()); shown = true
+            handler.removeCallbacks(frame); handler.post(frame)
         } else if (count > lastCount && lastCount >= 0 && !nudging) {
             pop()
         }
@@ -70,10 +88,10 @@ class PillOverlay(private val service: AccessibilityService) {
 
     /** Count went up: scale up ~15% and back over ~200 ms (P47, kept by spec §4). */
     private fun pop() {
-        pill.animate().cancel()
-        pill.pivotY = 0f
-        pill.animate().scaleX(POP_SCALE).scaleY(POP_SCALE).setDuration(POP_MS / 2).withEndAction {
-            pill.animate().scaleX(1f).scaleY(1f).setDuration(POP_MS / 2)
+        popLayer.animate().cancel()
+        popLayer.pivotX = popLayer.width / 2f; popLayer.pivotY = 0f
+        popLayer.animate().scaleX(POP_SCALE).scaleY(POP_SCALE).setDuration(POP_MS / 2).withEndAction {
+            popLayer.animate().scaleX(1f).scaleY(1f).setDuration(POP_MS / 2)
         }
     }
 
@@ -95,5 +113,6 @@ class PillOverlay(private val service: AccessibilityService) {
         const val HIDE_DEBOUNCE_MS = 400L
         const val POP_MS = 200L
         const val POP_SCALE = 1.15f
+        const val FRAME_MS = 33L // ~30 fps cap (E62)
     }
 }

@@ -20,6 +20,17 @@ class DebugActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var log: TextView
     private lateinit var verboseBtn: Button
+    private val previewPills = mutableListOf<PillView>()
+    private var previewAnimated = false
+    private var previewVisible = false
+    private val previewHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val previewFrame = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.uptimeMillis()
+            previewPills.forEach { it.tick(now) }
+            previewHandler.postDelayed(this, 33)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +57,11 @@ class DebugActivity : Activity() {
             val preview = moodPreview().apply { visibility = View.GONE }
             addView(row(
                 button("Daily limit") { startActivity(Intent(context, LimitActivity::class.java)) },
-                button("Mood preview") { preview.visibility = if (preview.visibility == View.GONE) View.VISIBLE else View.GONE },
+                button("Mood preview") {
+                    previewVisible = !previewVisible
+                    preview.visibility = if (previewVisible) View.VISIBLE else View.GONE
+                    updatePreviewLoop()
+                },
             ))
             addView(preview)
             addView(row(
@@ -69,6 +84,24 @@ class DebugActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
+        updatePreviewLoop()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        previewHandler.removeCallbacks(previewFrame) // no animation while the screen isn't visible
+    }
+
+    /** Preview frame loop runs only while the preview is open, animated, and this screen is in front. */
+    private fun updatePreviewLoop() {
+        previewHandler.removeCallbacks(previewFrame)
+        if (previewVisible && previewAnimated) {
+            val now = android.os.SystemClock.uptimeMillis()
+            previewPills.forEach { it.setMood(it.mood, now) }
+            previewHandler.post(previewFrame)
+        } else {
+            previewPills.forEachIndexed { i, pill -> pill.show(PREVIEW[i].first, pill.mood) }
+        }
     }
 
     private fun render() {
@@ -87,17 +120,27 @@ class DebugActivity : Activity() {
         log.text = DebugLog.dump().ifEmpty { "(no events yet)" }
     }
 
-    /** Design review aid (M5b): the real pill view in each mood at real size, spec example counts vs limit 50. */
+    /**
+     * Design review aid (M5b): the real pill view in each mood at real size, spec example counts vs limit 50.
+     * "Static" shows the P61 poses; "Animated" runs the mood animations (only while visible).
+     */
     private fun moodPreview() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(0xFF2E3A33.toInt())
+        clipChildren = false
         val dp = resources.displayMetrics.density
-        setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
-        listOf(12 to "Unbothered", 31 to "Side-eye", 44 to "Really?", 59 to "Eye-roll", 78 to "Angry").forEach { (n, name) ->
+        setPadding((16 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+        addView(button("Showing: static poses") {
+            previewAnimated = !previewAnimated
+            (it as Button).text = if (previewAnimated) "Showing: animated" else "Showing: static poses"
+            updatePreviewLoop()
+        })
+        PREVIEW.forEach { (n, name) ->
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                addView(PillView(context).apply { show(n, moodFor(n, 50)) },
+                clipChildren = false
+                addView(PillView(context).apply { show(n, moodFor(n, 50)); previewPills += this },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (PillView.HEIGHT_DP * dp).toInt()))
                 addView(TextView(context).apply { text = "  $name"; textSize = 15f; setTextColor(android.graphics.Color.WHITE) })
                 setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
@@ -111,10 +154,14 @@ class DebugActivity : Activity() {
         Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show()
     }
 
-    private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
+    private companion object {
+        val PREVIEW = listOf(12 to "Unbothered", 31 to "Side-eye", 44 to "Really?", 59 to "Eye-roll", 78 to "Angry")
+    }
+
+    private fun button(label: String, onClick: (View) -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
-        setOnClickListener { onClick() }
+        setOnClickListener { onClick(it) }
     }
 
     private fun row(vararg views: View) = LinearLayout(this).apply {

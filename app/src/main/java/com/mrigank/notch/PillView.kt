@@ -23,14 +23,15 @@ data class EyePose(
     val pupilX: Float = 0f, val pupilY: Float = 0f, val pupilScale: Float = 1f,
     val lidL: Float = 0f, val lidR: Float = 0f, val lidRotL: Float = 0f, val lidRotR: Float = 0f,
     val browLY: Float = 0f, val browLRot: Float = 0f, val browRY: Float = 0f, val browRRot: Float = 0f,
+    val browFlat: Float = 1f, // vertical scale of both brow curves around their centre: < 1 = flatter
 ) {
     companion object {
-        /** Resting pose of each mood: the 0% keyframe of every track (spec §4, §8). */
-        fun rest(m: Mood) = when (m) {
-            Mood.UNBOTHERED -> EyePose(lidL = .22f, lidR = .22f)
-            Mood.SIDE_EYE -> EyePose(pupilX = 6.5f, pupilY = 1f, lidL = .45f, lidR = .45f)
+        /** Static pose = each mood's most expressive moment (P61). Also the reduced-motion pose. */
+        fun static(m: Mood) = when (m) {
+            Mood.UNBOTHERED -> EyePose(lidL = .4f, lidR = .4f, browLY = 2.5f, browRY = 2.5f, browFlat = .45f) // lazy, sleepy
+            Mood.SIDE_EYE -> EyePose(pupilX = 6.5f, pupilY = 1f, lidL = .45f, lidR = .45f, browRY = -5f, browRRot = -12f)
             Mood.REALLY -> EyePose(lidL = .55f, lidR = .05f, browLY = 3f, browLRot = 10f)
-            Mood.EYE_ROLL -> EyePose(lidL = .3f, lidR = .3f)
+            Mood.EYE_ROLL -> EyePose(pupilX = 1f, pupilY = -11f, lidL = .44f, lidR = .44f, browLY = 3f, browRY = 3f)
             Mood.ANGRY -> EyePose(pupilY = 1f, pupilScale = .72f, lidL = .5f, lidR = .5f, lidRotL = 16f, lidRotR = -16f,
                 browLY = 4f, browLRot = 22f, browRY = 4f, browRRot = -22f)
         }
@@ -39,7 +40,7 @@ data class EyePose(
 
 /** Draws the cartoon eyes from the spec's geometry (viewBox 0 0 80 44) with Canvas (E62). */
 class EyesView(context: Context) : View(context) {
-    var pose = EyePose.rest(Mood.UNBOTHERED)
+    var pose = EyePose.static(Mood.UNBOTHERED)
         set(value) { field = value; invalidate() }
 
     private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -61,7 +62,7 @@ class EyesView(context: Context) : View(context) {
         c.drawOval(eyeL, white); c.drawOval(eyeR, white)
         pupil(c, 24f, p); pupil(c, 56f, p)
         lid(c, clipL, 24f, 8f, p.lidL, p.lidRotL); lid(c, clipR, 56f, 40f, p.lidR, p.lidRotR)
-        browStroke(c, browLPath, 24f, p.browLY, p.browLRot); browStroke(c, browRPath, 56f, p.browRY, p.browRRot)
+        browStroke(c, browLPath, 24f, p.browLY, p.browLRot, p.browFlat); browStroke(c, browRPath, 56f, p.browRY, p.browRRot, p.browFlat)
         c.restore()
     }
 
@@ -84,9 +85,9 @@ class EyesView(context: Context) : View(context) {
     }
 
     /** Brow: translated, then rotated around the centre of its curve's bounding box (≈ (cx, 5.36)). */
-    private fun browStroke(c: Canvas, path: Path, cx: Float, dy: Float, rot: Float) {
+    private fun browStroke(c: Canvas, path: Path, cx: Float, dy: Float, rot: Float, flat: Float) {
         c.save()
-        c.translate(0f, dy); c.rotate(rot, cx, BROW_CY)
+        c.translate(0f, dy); c.rotate(rot, cx, BROW_CY); c.scale(1f, flat, cx, BROW_CY)
         c.drawPath(path, brow)
         c.restore()
     }
@@ -99,7 +100,7 @@ class EyesView(context: Context) : View(context) {
 
 /**
  * The collapsed pill (spec §3): black, 40dp tall, radius 20dp; padding 12dp left / 16dp right; eyes 66×36dp,
- * 10dp gap, count white 18sp weight 900 with tabular numbers.
+ * 10dp gap, count white 18sp weight 900 with tabular numbers. Animates via [tick] (E62); [show] = static pose (P61).
  */
 class PillView(context: Context) : LinearLayout(context) {
     private val dp = resources.displayMetrics.density
@@ -112,6 +113,12 @@ class PillView(context: Context) : LinearLayout(context) {
         maxLines = 1
         includeFontPadding = false
     }
+    var mood = Mood.UNBOTHERED
+        private set
+    private var moodStart = 0L
+    private var glow = 0f
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GLOW_RED }
+    private val glowRect = RectF()
 
     init {
         orientation = HORIZONTAL
@@ -122,10 +129,42 @@ class PillView(context: Context) : LinearLayout(context) {
         addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = (10 * dp).toInt() })
     }
 
-    fun show(n: Int, mood: Mood) {
-        count.text = n.toString()
-        eyes.pose = EyePose.rest(mood)
+    /** Static pose (preview, reduced motion): the mood's most expressive moment, no island motion (P61). */
+    fun show(n: Int, m: Mood) {
+        count.text = n.toString(); mood = m
+        eyes.pose = EyePose.static(m)
+        setIsland(IslandPose())
     }
 
-    companion object { const val HEIGHT_DP = 40 }
+    /** Set the mood for animation; loops restart from 0 when it changes (like a CSS class change). */
+    fun setMood(m: Mood, nowMs: Long) { if (m != mood) { mood = m; moodStart = nowMs } }
+
+    /** One animation frame (spec §4). */
+    fun tick(nowMs: Long) {
+        val t = nowMs - moodStart
+        eyes.pose = MoodMotion.eyes(mood, t)
+        setIsland(MoodMotion.island(mood, t))
+    }
+
+    private fun setIsland(i: IslandPose) {
+        translationX = i.tx * dp; translationY = i.ty * dp
+        scaleX = i.scaleX; scaleY = i.scaleY; rotation = i.rotation
+        if (i.glow != glow) { glow = i.glow; invalidate() }
+    }
+
+    /** The Angry red ring (spec §4: 4dp, #FF3B30, 0 to 90% opacity), drawn just outside the pill, under it. */
+    override fun draw(canvas: Canvas) {
+        if (glow > 0f) {
+            val r = 4 * dp
+            glowRect.set(-r, -r, width + r, height + r)
+            glowPaint.alpha = (glow * 255).toInt()
+            canvas.drawRoundRect(glowRect, height / 2f + r, height / 2f + r, glowPaint)
+        }
+        super.draw(canvas)
+    }
+
+    companion object {
+        const val HEIGHT_DP = 40
+        private val GLOW_RED = Color.parseColor("#FF3B30")
+    }
 }
