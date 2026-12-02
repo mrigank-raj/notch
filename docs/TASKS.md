@@ -10,7 +10,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - **Privacy (P29):** if a personal screen (call, messages, notifications) appears during a test, discard those frames and logs. Don't analyse them.
 - Never run `uiautomator dump` while counting is being tested: it disconnects Notch's accessibility service for 2–10s.
 - Drive the phone only when you've confirmed you're not using it.
-- Before every tap, verify the intended app is in front; otherwise stop (E58). Screenshots: top strip only unless the full screen is needed and checked to be non-personal.
+- Before every tap, verify the intended app is in front; otherwise stop (E58, standing rule P49). Screenshots: top strip only unless the full screen is needed and checked to be non-personal.
 - Lock rotation to portrait during scripted runs and restore the owner's setting on exit, even on failure.
 
 ## M1: Logging service + debug screen
@@ -103,7 +103,7 @@ Chrome counting itself moved into M2 (P36).
 - [x] adb test of steps 1-4 and 6 with top-strip screenshots: all pass after E55 (Home button previously left the pill on the home screen)
 - [x] Step 5 (lock/unlock) with the owner: passes after E56 (pill came back after unlock only once the state is read directly)
 - [x] Pill restyle (P47, E57): green state colour, dark text, pop on count, bigger. Screenshot on Shorts taken
-- [ ] OQ-29: pill vs. 4+ notification icons
+- [x] OQ-29 → accepted as a known limitation (P48)
 - [ ] Owner: step 8 (tap next to the pill) by hand, then dogfooding (P45)
 
 **How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts and Chrome + Instagram.

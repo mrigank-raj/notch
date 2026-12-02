@@ -4,9 +4,7 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-| # | Question | Why it matters | Blocks |
-|---|---|---|---|
-| OQ-29 | **Pill vs. notification icons.** On your Nothing Phone, the free gap in the status bar is about 325 px. The pill at "▶ 335" is ~200 px, and with 3 notification icons after the clock it sat ~25 px from the last icon. A 4th icon would be covered (Android doesn't tell apps where its icons are). Options: (a) make the pill a bit narrower (14sp, less padding: ~30 px clearance gained each side); (b) place the pill just below the status bar, like a floating island; (c) accept occasional overlap when many notification icons are showing. | P47 says the pill must not cover status icons. | M4 sign-off |
+None right now.
 
 ## Later (v2)
 
@@ -45,3 +43,4 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 | OQ-26 | Chrome hidden-bar fallback | (b) keep as a task; build only if the bar is ever seen hiding (P37). | Product | 2026-12-02 |
 | OQ-27 | Service off after a force-stop | Banner with a "Fix" button on the home/stats screen; no background notification check (P39, E46). | Product | 2026-12-02 |
 | OQ-28 | Instagram no-Reels-tab layout | Count full-screen vertical-swipe reels anywhere, not inline feed autoplay; investigate the signal without blocking; multi-layout config (P40, E47). | Product | 2026-12-02 |
+| OQ-29 | Pill vs. 4+ notification icons | (c) accept occasional overlap; known limitation (P48). | Product | 2026-12-02 |

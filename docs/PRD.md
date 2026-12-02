@@ -46,6 +46,7 @@ A small pill at the top of the screen near the camera notch. It shows today's li
 - [ ] Pulling down the notification shade while in Reels doesn't hide the pill (P19). Split screen is out of scope; whatever the normal rules produce is accepted.
 - [ ] The number on the pill equals today's total across all surfaces (P3).
 - [ ] No "display over other apps" permission is requested. The pill is drawn by the accessibility service.
+- Known limitation (P48): with 4+ notification icons after the clock, the pill can cover the last ones.
 
 ## F3. Daily limit and colours
 
