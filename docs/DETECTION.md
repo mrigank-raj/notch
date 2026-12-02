@@ -18,7 +18,7 @@
 
 | Surface | Signal | Status |
 |---|---|---|
-| Instagram | `clips_viewer_view_pager`, **only when `isVisibleToUser`**: it stays in the tree, hidden, on the feed. Never `clips_tab` (bottom-bar button) | **VERIFIED** NP1 / Instagram 457.0.0.55.73 |
+| Instagram | Any entry of `IG_REELS_VIEWER_IDS` (one per layout, P40/E47). Reels-tab layout: `clips_viewer_view_pager`, **only when `isVisibleToUser`**: it stays in the tree, hidden, on the feed. Never `clips_tab` (bottom-bar button) | **VERIFIED** NP1 / Instagram 457.0.0.55.73 |
 | Instagram | Window class name on `TYPE_WINDOW_STATE_CHANGED` | **UNVERIFIED**: may not change between feed and Reels (single-activity apps often don't) |
 | YouTube | `reel_recycler`, `reel_watch_player`: present in every Shorts snapshot, gone after back to Home. Not `reel_time_bar` (also on Home) | **VERIFIED** NP1 / YouTube 21.47.483 |
 

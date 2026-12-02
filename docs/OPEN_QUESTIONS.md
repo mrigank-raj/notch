@@ -4,10 +4,7 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-| # | Question | Why it matters | Blocks |
-|---|---|---|---|
-| OQ-27 | **Service stops after a force-stop.** If Android or a battery manager force-stops Notch, counting stops and stays off, even after reopening Notch, until the accessibility toggle is switched off and on again. Should the app warn when the service is off? For example a banner on the home screen, or a notification (needs notification permission, P21). Today only the debug screen shows "Service: OFF". | Silent undercounting. The M7 broken-detection alert can't catch it, because it runs inside the stopped service. | M7/M8 |
-| OQ-28 | **Instagram's new layout on your account:** no Reels tab, and reels play full-screen **inline in the home feed** instead of the Reels viewer. Under L13 those don't count, so Instagram-app counts may read 0 while you're actually watching reels. Should inline feed reels count in this layout? If yes, I'd investigate how to tell them apart from normal posts. | Could make the Instagram app count meaningless for you. Chrome + Instagram (your primary surface) is unaffected. | M2 Instagram on-phone check |
+None right now.
 
 ## Later (v2)
 
@@ -44,3 +41,5 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 | OQ-22 | Instagram PWA | Out of scope (P6). | Product | 2026-12-02 |
 | OQ-23 | When to ask for notification permission | Onboarding step 6, skipped if not needed; denied = banner only (P21). | Product | 2026-12-02 |
 | OQ-26 | Chrome hidden-bar fallback | (b) keep as a task; build only if the bar is ever seen hiding (P37). | Product | 2026-12-02 |
+| OQ-27 | Service off after a force-stop | Banner with a "Fix" button on the home/stats screen; no background notification check (P39, E46). | Product | 2026-12-02 |
+| OQ-28 | Instagram no-Reels-tab layout | Count full-screen vertical-swipe reels anywhere, not inline feed autoplay; investigate the signal without blocking; multi-layout config (P40, E47). | Product | 2026-12-02 |

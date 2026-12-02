@@ -62,8 +62,8 @@ class NotchAccessibilityService : AccessibilityService() {
             else -> { // Instagram / YouTube app
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) engine.leftChrome()
                 if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-                    if (srcId == DetectionConfig.IG_REELS_VIEWER_ID && e.toIndex >= 0) igIndex = e.toIndex
-                    if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId == DetectionConfig.IG_REELS_VIEWER_ID) moved = true
+                    if (srcId in DetectionConfig.IG_REELS_VIEWER_IDS && e.toIndex >= 0) igIndex = e.toIndex
+                    if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId in DetectionConfig.IG_REELS_VIEWER_IDS) moved = true
                 }
                 if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                     settlePkg = pkg
@@ -84,7 +84,7 @@ class NotchAccessibilityService : AccessibilityService() {
                 .firstNotNullOfOrNull { id -> root.findAccessibilityNodeInfosByViewId(id).firstOrNull { it.isVisibleToUser } }
                 ?.let { Surface.YOUTUBE to ytIdentityFrom(visibleDescriptions(it)) } ?: (null to null)
             DetectionConfig.INSTAGRAM ->
-                if (root.findAccessibilityNodeInfosByViewId(DetectionConfig.IG_REELS_VIEWER_ID).any { it.isVisibleToUser }) {
+                if (DetectionConfig.IG_REELS_VIEWER_IDS.any { id -> root.findAccessibilityNodeInfosByViewId(id).any { it.isVisibleToUser } }) {
                     Surface.INSTAGRAM to igIndex.takeIf { it >= 0 }
                 } else null to null
             else -> return

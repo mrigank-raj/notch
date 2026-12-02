@@ -54,7 +54,9 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] Debug screen shows today's count per surface (temporary, until the pill exists)
 - [x] On-phone test over adb (2026-12-02, log captured to file throughout): see results below
 - [ ] Owner's manual YouTube test (10 swipes + 3 half-swipes)
-- [ ] Instagram app on-phone count check: blocked by OQ-28 (no Reels tab on the owner's account right now)
+- [x] Multi-layout config: viewer IDs are a list per app (P40, E47)
+- [ ] Instagram app on-phone count check: in whichever layout the account shows when testing (OQ-28 → P40)
+- [ ] **Investigation, non-blocking (P40):** find the signal for the no-Reels-tab layout (full-screen vertical-swipe reels in the home feed), distinct from inline autoplay in the normal feed. Add it as a new `IG_REELS_VIEWER_IDS` entry once verified
 
 **How to test on the phone** (start from 0 or note the starting counts on the debug screen):
 1. YouTube: open Shorts, swipe exactly 20 times → YouTube +21 (±1, the first short counts). 3 half-swipes that snap back → no change.
@@ -110,6 +112,7 @@ Chrome counting itself moved into M2 (P36).
 - [ ] Session timer (screen off, idle, viewer close)
 - [ ] Time per day per surface in `DayStore`
 - [ ] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range
+- [ ] Service-off banner on the home/stats screen with a "Fix" button that opens Accessibility settings (P39). No background notification check (E46)
 - [ ] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17)
 - [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked
 

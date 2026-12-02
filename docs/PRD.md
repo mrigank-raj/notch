@@ -30,7 +30,9 @@ Count every swipe that lands on a different reel in:
 - [ ] A half-swipe that snaps back to the same reel adds 0.
 - [ ] Ads/sponsored reels count.
 - [ ] Reels opened from DMs, Explore, a profile or the Reels tab count, as long as they open in the Reels/Shorts viewer.
-- [ ] Reels autoplaying in the Instagram home feed, and the Shorts shelf on the YouTube home feed, do **not** count (they are not in the viewer).
+- [ ] Instagram reels that play **full-screen with vertical swiping** count wherever Instagram puts them: the Reels tab or the home feed (P40).
+- [ ] Reels autoplaying **inline** in the normal Instagram feed, and the Shorts shelf on the YouTube home feed, do **not** count.
+- [ ] YouTube's picture-in-picture mini-player counts as having left Shorts (P41).
 - [ ] Chrome: landing on a reel URL adds 1, and each change of reel ID in the URL adds 1. URL scope per E13. While the address bar is hidden, settled swipes are counted instead. Chrome is accepted as approximate.
 
 ## F2. The pill (dynamic island)
@@ -83,6 +85,7 @@ Shown only inside the app, never on the pill. All numbers are computed from stor
 
 **Acceptance criteria**
 - [ ] Shows today's reel count and time.
+- [ ] Whenever the service isn't running, a banner says so, with a "Fix" button that opens Accessibility settings (P39).
 - [ ] Shows a daily trend of both count and time. A toggle switches between 7 and 30 days; the default is 7 (P15).
 - [ ] Shows the split by app (Instagram, YouTube, Chrome) for today and for the selected trend range (P18).
 - [ ] Time: the timer runs while a viewer is open and pauses when the screen turns off or after about 2 minutes with no swipe. Time up to the pause counts (P4).

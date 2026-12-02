@@ -38,13 +38,17 @@ object DetectionConfig {
     /** The title is the description right after "Subscribe to @handle.". English UI only (P35, OQ-25). */
     const val YT_TITLE_FOLLOWS_PREFIX = "Subscribe to "
 
-    // --- Instagram app. Verified 2026-12-02 on NP1, Instagram 457.0.0.55.73 ---
+    // --- Instagram app ---
     /**
-     * Reels viewer pager. Instagram keeps it in the tree (hidden) after leaving Reels, so the viewer is open
-     * only while this node isVisibleToUser. Identity = its TYPE_VIEW_SCROLLED from/to index (+1 per swipe, 5/5).
-     * Never use "$INSTAGRAM:id/clips_tab": that is the bottom-bar button, visible on every tab.
+     * One entry per known layout (Instagram A/B tests layouts across users, P40). The viewer is open while ANY
+     * listed node isVisibleToUser (Instagram keeps hidden ones in the tree). Identity = that pager's
+     * TYPE_VIEW_SCROLLED from/to index. Never use "$INSTAGRAM:id/clips_tab": it is the bottom-bar button.
      */
-    const val IG_REELS_VIEWER_ID = "$INSTAGRAM:id/clips_viewer_view_pager"
+    val IG_REELS_VIEWER_IDS = listOf(
+        // Reels-tab layout. Verified 2026-12-02 on NP1, Instagram 457.0.0.55.73: index +1 per swipe (5/5).
+        "$INSTAGRAM:id/clips_viewer_view_pager",
+        // No-Reels-tab layout (reels full-screen in the home feed): signal UNKNOWN, under investigation (P40).
+    )
 
     // --- Chrome. Verified 2026-12-02 on NP1, Chrome 158.0.8127.42 ---
     /** Shows host + path, no scheme, e.g. "instagram.com/reels/<id>". Changes arrive as TYPE_WINDOW_CONTENT_CHANGED. */
