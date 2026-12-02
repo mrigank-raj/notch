@@ -41,7 +41,7 @@ class PillOverlay(private val service: AccessibilityService) {
 
     fun show(count: Int) {
         handler.removeCallbacks(hideNow)
-        view.text = count.toString()
+        view.text = "$PLAY $count"
         if (!shown) { wm.addView(view, params()); shown = true }
     }
 
@@ -75,5 +75,9 @@ class PillOverlay(private val service: AccessibilityService) {
                 .takeIf { it != 0 }?.let(service.resources::getDimensionPixelSize) ?: (24 * dp).toInt()
         }
 
-    private companion object { const val HIDE_DEBOUNCE_MS = 400L }
+    private companion object {
+        const val HIDE_DEBOUNCE_MS = 400L
+        /** ▶ + text-presentation selector, so Android draws a plain glyph, not a coloured emoji (P46). */
+        const val PLAY = "▶︎"
+    }
 }
