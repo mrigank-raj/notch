@@ -52,7 +52,9 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] Heartbeat: `active_day` table, today's date written on connect and on the first event of each day (P23, E27)
 - [x] Debug log: no longer records which other apps are opened; just "viewer closed: other app in front" (E24)
 - [x] Debug screen shows today's count per surface (temporary, until the pill exists)
-- [ ] On-phone test (below)
+- [x] On-phone test over adb (2026-12-02, log captured to file throughout): see results below
+- [ ] Owner's manual YouTube test (10 swipes + 3 half-swipes)
+- [ ] Instagram app on-phone count check: blocked by OQ-28 (no Reels tab on the owner's account right now)
 
 **How to test on the phone** (start from 0 or note the starting counts on the debug screen):
 1. YouTube: open Shorts, swipe exactly 20 times → YouTube +21 (±1, the first short counts). 3 half-swipes that snap back → no change.
@@ -62,13 +64,22 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 5. Pull down the notification shade in Reels and close it → no change.
 6. Force-stop Notch from App info, reopen it → the counts are still there.
 
-## M3: Chrome hidden-address-bar fallback (BLOCKED: OQ-26)
+**M2 adb test results (2026-12-02, NP1):**
+| Step | Expected | Got | Notes |
+|---|---|---|---|
+| 1 YouTube: open + 20 swipes | +21 | +22 ✅ | Exact: YouTube resumed in Shorts (+1), Home closed it, Shorts reopened (+1), 20 swipes = 20 |
+| 2 Instagram app | +21 | not run ⛔ | Instagram layout changed: no Reels tab; reels inline in the feed (OQ-28). A notification prompt was left for the owner |
+| 3a Chrome + Instagram: open + 10 | +11 | +10 ✅ | Swipe 5 didn't reach a new reel (a Chrome window event, no URL change). Notch counted exactly the 10 distinct reel URLs |
+| 3b Chrome + YouTube: open + 10 | +11 | +11 ✅ | |
+| 4 Leave and re-enter Shorts | +1 each | +1, +1 ✅ | "viewer closed" logged on leaving |
+| 5 Notification shade down/up | +0 | +0 ✅ | Viewer stayed open |
+| 6 Force-stop, reopen | counts kept | kept ✅ | **Service didn't rebind** until re-enabled (OQ-27) |
+
+## M3: Chrome hidden-address-bar fallback (ON HOLD, P37)
 
 Chrome counting itself moved into M2 (P36).
 
-- [ ] Depends on OQ-26: Chrome sent no scroll events during web reel swipes, so there's no swipe signal to fall back on yet
-
-**How to test on the phone:** defined once OQ-26 is answered.
+- [ ] Build only if the address bar is ever observed hiding during reels/shorts (P37). No swipe signal exists in Chrome today.
 
 ## M4: Pill overlay
 

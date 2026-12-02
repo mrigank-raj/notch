@@ -52,7 +52,10 @@ class DetectionEngine(
         return false
     }
 
-    /** Chrome url bar text changed. Counts when the reel ID differs from the last one this Chrome visit (E38). */
+    /**
+     * Chrome url bar text changed. Counts when the reel ID differs from the LAST reel ID seen (E38), so swiping
+     * back counts (A → B → A = 3). URLs without a reel ID (page loading, home page) leave the last ID unchanged.
+     */
     fun chromeUrl(url: String) {
         val id = chromeReelId(url)?.hashCode() ?: return  // not a reel URL (or loading): change nothing
         if (id != lastChromeId) { lastChromeId = id; onCount(Surface.CHROME) }

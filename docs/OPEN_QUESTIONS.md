@@ -6,7 +6,8 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 | # | Question | Why it matters | Blocks |
 |---|---|---|---|
-| OQ-26 | `context.md` (L12) says: when Chrome's address bar is hidden, fall back to settled swipe detection. But in every M1 Chrome test, Chrome sent **zero scroll events** while swiping web reels, so there's no swipe signal to fall back on. The address bar also never hid (Instagram and YouTube web, Chrome 158). Options: (a) drop the fallback for v1 and rely on the address bar; (b) keep it as a task and revisit only if the bar is ever seen hiding; (c) another signal you'd like me to investigate. | Decides whether M3 exists. Not a blocker for M2. | M3 |
+| OQ-27 | **Service stops after a force-stop.** If Android or a battery manager force-stops Notch, counting stops and stays off, even after reopening Notch, until the accessibility toggle is switched off and on again. Should the app warn when the service is off? For example a banner on the home screen, or a notification (needs notification permission, P21). Today only the debug screen shows "Service: OFF". | Silent undercounting. The M7 broken-detection alert can't catch it, because it runs inside the stopped service. | M7/M8 |
+| OQ-28 | **Instagram's new layout on your account:** no Reels tab, and reels play full-screen **inline in the home feed** instead of the Reels viewer. Under L13 those don't count, so Instagram-app counts may read 0 while you're actually watching reels. Should inline feed reels count in this layout? If yes, I'd investigate how to tell them apart from normal posts. | Could make the Instagram app count meaningless for you. Chrome + Instagram (your primary surface) is unaffected. | M2 Instagram on-phone check |
 
 ## Later (v2)
 
@@ -42,3 +43,4 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 | OQ-21 | Accessibility description | Final text in P20; kept true by E24 and E26. | Product | 2026-12-02 |
 | OQ-22 | Instagram PWA | Out of scope (P6). | Product | 2026-12-02 |
 | OQ-23 | When to ask for notification permission | Onboarding step 6, skipped if not needed; denied = banner only (P21). | Product | 2026-12-02 |
+| OQ-26 | Chrome hidden-bar fallback | (b) keep as a task; build only if the bar is ever seen hiding (P37). | Product | 2026-12-02 |

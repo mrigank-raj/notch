@@ -98,6 +98,13 @@ class DetectionEngineTest {
         assertEquals(2, counts.size)
     }
 
+    @Test fun `chrome swipe back counts, like the apps (A then B then A = 3)`() {
+        engine.chromeUrl("instagram.com/reels/A1")
+        engine.chromeUrl("instagram.com/reels/B2")
+        engine.chromeUrl("instagram.com/reels/A1")
+        assertEquals(3, counts.size)
+    }
+
     @Test fun `chrome non-reel URL in between does not recount the same reel`() {
         engine.chromeUrl("instagram.com/reels/DgZjY1")
         engine.chromeUrl("instagram.com/")
