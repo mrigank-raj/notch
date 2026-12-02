@@ -1,6 +1,10 @@
 package com.mrigank.notch
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -11,8 +15,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import java.time.LocalDate
 
 /**
- * M2: counts reels in the Instagram app, YouTube app and Chrome, and saves daily totals.
- * Flow: events → settle (apps) or url bar change (Chrome) → read viewer → DetectionEngine → DayStore.
+ * Counts reels in the Instagram app, YouTube app and Chrome, saves daily totals (M2), and shows the pill (M4).
+ * Flow: events → settle (apps) or url bar change (Chrome) → read viewer → DetectionEngine → DayStore + pill.
  */
 class NotchAccessibilityService : AccessibilityService() {
 
@@ -27,6 +31,16 @@ class NotchAccessibilityService : AccessibilityService() {
     private var igIndex = -1      // last Instagram pager index (identity, E34)
     private var lastActiveDate: String? = null
     private var lastSnapshotAt = 0L
+    private lateinit var pill: PillOverlay
+    private var todayTotal = 0     // pill number: today's total across surfaces (P3)
+    private var screenOff = false  // true from screen off until the user unlocks
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            screenOff = i.action == Intent.ACTION_SCREEN_OFF // USER_PRESENT (unlocked) shows it again
+            updatePill()
+        }
+    }
 
     private val settled = Runnable {
         val jump = if (Build.VERSION.SDK_INT >= 28) burstMaxJump >= pageJumpPx else anySwipeScroll
@@ -39,6 +53,10 @@ class NotchAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply { notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS }
         store = DayStore.get(this)
+        pill = PillOverlay(this)
+        val screen = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screen, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenReceiver, screen)
         pageJumpPx = (screenHeightPx() * DetectionConfig.PAGE_JUMP_MIN_SCREEN_FRACTION).toInt()
         heartbeat()
         running = true
@@ -53,6 +71,7 @@ class NotchAccessibilityService : AccessibilityService() {
         if (pkg !in DetectionConfig.TARGET_PACKAGES) { // includes Notch itself: opening it leaves the viewer
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in DetectionConfig.IGNORED_PACKAGES) {
                 checkLeft()
+                updatePill()
             }
             return
         }
@@ -85,6 +104,12 @@ class NotchAccessibilityService : AccessibilityService() {
                 }
             }
         }
+        updatePill()
+    }
+
+    /** Pill on while any viewer is open and the screen is on and unlocked (L14, P19, P27). */
+    private fun updatePill() {
+        if (!screenOff && engine.viewerOpen) pill.show(todayTotal) else pill.hide()
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
@@ -107,6 +132,7 @@ class NotchAccessibilityService : AccessibilityService() {
             handler.postDelayed(recheck, DetectionConfig.MISSING_IDENTITY_RECHECK_MS)
         }
         if (wasOpen != null && surface == null) DebugLog.add("viewer closed (${wasOpen.key})")
+        updatePill()
     }
 
     /** A non-target window event: close only if the active window really belongs to another app (P27, E31). */
@@ -127,7 +153,8 @@ class NotchAccessibilityService : AccessibilityService() {
     private fun onCount(surface: Surface) {
         val today = LocalDate.now().toString()
         store.increment(today, surface)
-        DebugLog.add("COUNT +1 ${surface.key} (today: ${store.counts(today).values.sum()})")
+        todayTotal = store.counts(today).values.sum()
+        DebugLog.add("COUNT +1 ${surface.key} (today: $todayTotal)")
     }
 
     /** Full display height in px (portrait). Page-jump threshold is a fraction of it (P42). */
@@ -139,7 +166,10 @@ class NotchAccessibilityService : AccessibilityService() {
     /** Service heartbeat: today's date once per day (P23, E27). */
     private fun heartbeat() {
         val today = LocalDate.now().toString()
-        if (today != lastActiveDate) { store.markActive(today); lastActiveDate = today }
+        if (today != lastActiveDate) { // new day (or service start): heartbeat + pill total from storage
+            store.markActive(today); lastActiveDate = today
+            todayTotal = store.counts(today).values.sum()
+        }
     }
 
     private fun readUrlBar(): String? = rootInActiveWindow
@@ -194,6 +224,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        if (::pill.isInitialized) { pill.destroy(); unregisterReceiver(screenReceiver) }
         running = false
         DebugLog.add("service destroyed")
         super.onDestroy()

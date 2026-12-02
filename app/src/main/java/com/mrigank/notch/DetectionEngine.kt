@@ -14,6 +14,11 @@ class DetectionEngine(
     /** App viewer (Instagram/YouTube) currently open, or null. */
     var openApp: Surface? = null
         private set
+    /** Chrome is in front on a reel/short URL. */
+    var chromeOpen = false
+        private set
+    /** Any Reels/Shorts viewer is on screen: drives the pill (L14). */
+    val viewerOpen: Boolean get() = openApp != null || chromeOpen
     private var lastIdentity: Int? = null
     private var missingSince: Long? = null
     private var pendingJump = false     // the pending no-identity reel was reached by a page jump (or viewer open)
@@ -71,12 +76,14 @@ class DetectionEngine(
      * back counts (A → B → A = 3). URLs without a reel ID (page loading, home page) leave the last ID unchanged.
      */
     fun chromeUrl(url: String) {
-        val id = chromeReelId(url)?.hashCode() ?: return  // not a reel URL (or loading): change nothing
+        val id = chromeReelId(url)?.hashCode()
+        chromeOpen = id != null                           // pill: off on non-reel pages (debounced by the pill)
+        if (id == null) return                            // not a reel URL (or loading): counting unchanged
         if (id != lastChromeId) { lastChromeId = id; onCount(Surface.CHROME) }
     }
 
     /** Chrome left the foreground: the next reel seen in Chrome counts again. */
-    fun leftChrome() { lastChromeId = null }
+    fun leftChrome() { lastChromeId = null; chromeOpen = false }
 }
 
 /** Reel/short ID from Chrome's url bar text, or null if it isn't a reel URL. */

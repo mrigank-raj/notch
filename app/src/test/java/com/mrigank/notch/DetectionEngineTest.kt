@@ -166,6 +166,16 @@ class DetectionEngineTest {
         assertEquals(2, counts.size)
     }
 
+    @Test fun `viewerOpen follows app viewers and Chrome reel pages (pill)`() {
+        assertFalse(engine.viewerOpen)
+        engine.observe(yt, 1, false, 0); assertTrue(engine.viewerOpen)
+        engine.observe(null, null, false, 100); assertFalse(engine.viewerOpen)
+        engine.chromeUrl("instagram.com/reels/A1"); assertTrue(engine.viewerOpen)
+        engine.chromeUrl("instagram.com/"); assertFalse(engine.viewerOpen)
+        engine.chromeUrl("instagram.com/reels/A1"); assertTrue(engine.viewerOpen)
+        engine.leftChrome(); assertFalse(engine.viewerOpen)
+    }
+
     @Test fun `reel ID parsing for every verified pattern`() {
         assertEquals("DgZjY1", chromeReelId("instagram.com/reels/DgZjY1/"))
         assertEquals("DgZjY1", chromeReelId("www.instagram.com/reel/DgZjY1"))

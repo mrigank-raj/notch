@@ -58,9 +58,11 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] adb re-run #1 at 0.25: real swipes measured 569-593 px → not counted (swipes 6, 9). Threshold → 0.15 (P44)
 - [x] Missing identity always re-checks for 1s; normal shorts no longer depend on the jump signal (E50); 23 unit tests
 - [x] adb re-run #2 (0.15 + E50), 2026-12-02 20:24: 10 swipes + 5 flicks → all 15 counted exactly once (+2 viewer opens = 17/17). Jumps 573-1595 px (swipes), 696-995 px (flicks). 4 of 15 shorts had no identity within 1s and were each counted once via the jump fallback. No uncounted gestures, so no screenshots kept
-- [ ] Owner's 50-reel hand-checked session: within ±5%, no undercount on normal shorts, missing-identity errors lean to overcount (P43)
+- [x] ~~Owner's 50-reel hand-checked session~~ replaced by passive dogfooding once the pill exists (P45)
 
-**M2 sign-off criteria (P43):** ±5% over 50 reels by hand; no undercounting on normal shorts; on ads/slow loads, small errors only, leaning to overcount.
+**M2 status:** done, signed off 2026-12-02 (P45).
+
+**M2 sign-off criteria (P43, updated by P45):** signed off on adb results; ongoing check is dogfooding against P43's accuracy goals.
 - [x] Multi-layout config: viewer IDs are a list per app (P40, E47)
 - [ ] Instagram app on-phone count check: in whichever layout the account shows when testing (OQ-28 → P40)
 - [ ] **Investigation, non-blocking (P40):** find the signal for the no-Reels-tab layout (full-screen vertical-swipe reels in the home feed), distinct from inline autoplay in the normal feed. Add it as a new `IG_REELS_VIEWER_IDS` entry once verified
@@ -92,9 +94,11 @@ Chrome counting itself moved into M2 (P36).
 
 ## M4: Pill overlay
 
-- [ ] `PillOverlay` with `TYPE_ACCESSIBILITY_OVERLAY`, top-centre like a dynamic island (P31), showing today's count
-- [ ] Show/hide driven by the engine's viewer open/close, on all three surfaces
-- [ ] Ignore list for IME and System UI (the shade keeps the pill, P19); never hide because of overlay apps (P27)
+- [x] `PillOverlay` with `TYPE_ACCESSIBILITY_OVERLAY`, top-centre like a dynamic island (P31), showing today's count (E53)
+- [x] Show/hide driven by the engine's viewer open/close, on all three surfaces (Chrome: on a reel URL)
+- [x] Ignore list for IME and System UI (the shade keeps the pill, P19); never hide because of overlay apps (P27)
+- [x] Hidden on screen off until unlock; 400ms hide debounce against flicker
+- [ ] Owner's on-phone test (below), then dogfooding (P45)
 
 **How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts and Chrome + Instagram.
 
