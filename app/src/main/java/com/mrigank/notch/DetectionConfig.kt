@@ -21,6 +21,10 @@ object DetectionConfig {
     const val MISSING_IDENTITY_GRACE_MS = 1000L
     const val MISSING_IDENTITY_RECHECK_MS = 250L
 
+    /** Another app's window event while a reels app still owns the active window (mid-transition or overlay app):
+     *  look again after this delay before deciding the user stayed (E55). */
+    const val LEFT_RECHECK_MS = 500L
+
     /**
      * A settled burst is a real page jump if its largest single scroll delta on the swipe source is at least this
      * fraction of the full screen height (P42). Only used while identity is missing.

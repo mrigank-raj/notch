@@ -98,7 +98,9 @@ Chrome counting itself moved into M2 (P36).
 - [x] Show/hide driven by the engine's viewer open/close, on all three surfaces (Chrome: on a reel URL)
 - [x] Ignore list for IME and System UI (the shade keeps the pill, P19); never hide because of overlay apps (P27)
 - [x] Hidden on screen off until unlock; 400ms hide debounce against flicker
-- [ ] Owner's on-phone test (below), then dogfooding (P45)
+- [x] adb test of steps 1-4 and 6 with top-strip screenshots: all pass after E55 (Home button previously left the pill on the home screen)
+- [ ] Step 5 (lock/unlock) with the owner
+- [ ] Owner: step 8 (tap next to the pill) by hand, then dogfooding (P45)
 
 **How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts and Chrome + Instagram.
 

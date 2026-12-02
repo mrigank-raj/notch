@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import java.time.LocalDate
 
 /**
@@ -64,6 +65,8 @@ class NotchAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
+        // Window list changed (e.g. Home pressed: on Android 15 System UI runs that transition). Re-check the front app.
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { if (engine.viewerOpen) checkLeft(); return }
         val pkg = e.packageName?.toString() ?: return
         heartbeat()
         val type = e.eventType
@@ -71,7 +74,6 @@ class NotchAccessibilityService : AccessibilityService() {
         if (pkg !in DetectionConfig.TARGET_PACKAGES) { // includes Notch itself: opening it leaves the viewer
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in DetectionConfig.IGNORED_PACKAGES) {
                 checkLeft()
-                updatePill()
             }
             return
         }
@@ -135,13 +137,38 @@ class NotchAccessibilityService : AccessibilityService() {
         updatePill()
     }
 
-    /** A non-target window event: close only if the active window really belongs to another app (P27, E31). */
-    private fun checkLeft() {
-        val owner = rootInActiveWindow?.packageName?.toString()
-        if (owner in DetectionConfig.TARGET_PACKAGES) return // overlay apps etc.: the viewer app is still in front
+    private val leftRecheck = Runnable { checkLeft(retry = false) }
+
+    /**
+     * Close only if the ACTIVE APP window belongs to another app (P27, E31, E55). Verified on NP1:
+     * - shade down: no app window is listed at all -> unknown -> keep (P19)
+     * - Home: YouTube's mini-player window stays listed on top but inactive; the launcher is active -> close (P41)
+     * - other apps' overlays are never the active app window -> ignored (P27)
+     * If the active app is still a reels app it may be mid-transition, so look again once.
+     */
+    private fun checkLeft(retry: Boolean = true) {
+        val owner = frontApp() ?: run {           // no active app window (shade, lock screen): can't tell
+            if (retry) { handler.removeCallbacks(leftRecheck); handler.postDelayed(leftRecheck, DetectionConfig.LEFT_RECHECK_MS) }
+            return
+        }
+        if (DebugLog.verbose) DebugLog.add("checkLeft retry=$retry front=${label(owner)} windows=" + windows.joinToString { w ->
+            "[t${w.type} L${w.layer}${if (w.isActive) " active" else ""}${if (w.isFocused) " focused" else ""} ${label(w.root?.packageName?.toString())}]" })
+        if (owner in DetectionConfig.TARGET_PACKAGES) { // overlay app, or the exit animation hasn't finished yet
+            if (retry) { handler.removeCallbacks(leftRecheck); handler.postDelayed(leftRecheck, DetectionConfig.LEFT_RECHECK_MS) }
+            return
+        }
         closeApp("other app in front")
         engine.leftChrome()
+        updatePill()
     }
+
+    /** Debug label for a package: target apps by name, anything else just "other" (E24: no other apps' names). */
+    private fun label(pkg: String?) = when (pkg) { null -> "none"; in DetectionConfig.TARGET_PACKAGES -> pkg.substringAfterLast('.'); else -> "other" }
+
+    /** Package of the ACTIVE application window, or null if none is active (needs flagRetrieveInteractiveWindows). */
+    private fun frontApp(): String? =
+        windows.firstOrNull { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            ?.root?.packageName?.toString()
 
     private fun closeApp(why: String) {
         val wasOpen = engine.openApp ?: return
