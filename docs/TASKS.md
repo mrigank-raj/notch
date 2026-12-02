@@ -57,7 +57,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] Page-jump rule (0.25 of screen height) + late-identity adoption; 3 new unit tests (20 total) (P42, E48, E49)
 - [x] adb re-run #1 at 0.25: real swipes measured 569-593 px → not counted (swipes 6, 9). Threshold → 0.15 (P44)
 - [x] Missing identity always re-checks for 1s; normal shorts no longer depend on the jump signal (E50); 23 unit tests
-- [ ] adb re-run #2 (0.15 + E50): 10 swipes + 5 flicks, before/after screenshots for uncounted gestures (interrupted by USB disconnect after swipe 4; to redo)
+- [x] adb re-run #2 (0.15 + E50), 2026-12-02 20:24: 10 swipes + 5 flicks → all 15 counted exactly once (+2 viewer opens = 17/17). Jumps 573-1595 px (swipes), 696-995 px (flicks). 4 of 15 shorts had no identity within 1s and were each counted once via the jump fallback. No uncounted gestures, so no screenshots kept
 - [ ] Owner's 50-reel hand-checked session: within ±5%, no undercount on normal shorts, missing-identity errors lean to overcount (P43)
 
 **M2 sign-off criteria (P43):** ±5% over 50 reels by hand; no undercounting on normal shorts; on ads/slow loads, small errors only, leaning to overcount.
