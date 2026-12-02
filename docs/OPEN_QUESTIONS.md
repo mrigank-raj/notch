@@ -4,7 +4,9 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-None right now.
+| # | Question | Why it matters | Blocks |
+|---|---|---|---|
+| OQ-29 | **Pill vs. notification icons.** On your Nothing Phone, the free gap in the status bar is about 325 px. The pill at "▶ 335" is ~200 px, and with 3 notification icons after the clock it sat ~25 px from the last icon. A 4th icon would be covered (Android doesn't tell apps where its icons are). Options: (a) make the pill a bit narrower (14sp, less padding: ~30 px clearance gained each side); (b) place the pill just below the status bar, like a floating island; (c) accept occasional overlap when many notification icons are showing. | P47 says the pill must not cover status icons. | M4 sign-off |
 
 ## Later (v2)
 

@@ -1,6 +1,7 @@
 package com.mrigank.notch
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -34,13 +36,10 @@ class NotchAccessibilityService : AccessibilityService() {
     private var lastSnapshotAt = 0L
     private lateinit var pill: PillOverlay
     private var todayTotal = 0     // pill number: today's total across surfaces (P3)
-    private var screenOff = false  // true from screen off until the user unlocks
-
+    // Screen on/off only TRIGGER an update; the pill reads the real state each time (E56). USER_PRESENT
+    // was not delivered reliably on NP1, so unlocking is picked up via the window-list change it causes.
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-            screenOff = i.action == Intent.ACTION_SCREEN_OFF // USER_PRESENT (unlocked) shows it again
-            updatePill()
-        }
+        override fun onReceive(c: Context, i: Intent) = updatePill()
     }
 
     private val settled = Runnable {
@@ -55,7 +54,7 @@ class NotchAccessibilityService : AccessibilityService() {
         serviceInfo = serviceInfo.apply { notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS }
         store = DayStore.get(this)
         pill = PillOverlay(this)
-        val screen = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        val screen = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screen, RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenReceiver, screen)
         pageJumpPx = (screenHeightPx() * DetectionConfig.PAGE_JUMP_MIN_SCREEN_FRACTION).toInt()
@@ -66,7 +65,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         // Window list changed (e.g. Home pressed: on Android 15 System UI runs that transition). Re-check the front app.
-        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { if (engine.viewerOpen) checkLeft(); return }
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { if (engine.viewerOpen) checkLeft(); updatePill(); return }
         val pkg = e.packageName?.toString() ?: return
         heartbeat()
         val type = e.eventType
@@ -109,9 +108,11 @@ class NotchAccessibilityService : AccessibilityService() {
         updatePill()
     }
 
-    /** Pill on while any viewer is open and the screen is on and unlocked (L14, P19, P27). */
+    /** Pill on while any viewer is open and the screen is on and unlocked (L14, P19, P27, E56). */
     private fun updatePill() {
-        if (!screenOff && engine.viewerOpen) pill.show(todayTotal) else pill.hide()
+        val usable = getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (usable && engine.viewerOpen) pill.show(todayTotal) else pill.hide()
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
