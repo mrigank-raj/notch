@@ -117,7 +117,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private fun updatePill() {
         val usable = getSystemService(PowerManager::class.java).isInteractive &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (usable && engine.viewerOpen) pill.show(todayTotal, moodFor(todayTotal, todayLimit())) else pill.hide()
+        if (usable && engine.viewerOpen) pill.show(todayTotal, todayLimit()) else pill.hide()
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
@@ -192,7 +192,7 @@ class NotchAccessibilityService : AccessibilityService() {
         val limit = todayLimit()
         if (shouldNudge(todayTotal, limit, settings.nudged(today))) {
             settings.addNudged(today, limit)
-            pill.nudge(todayTotal, moodFor(todayTotal, limit))
+            pill.nudge(todayTotal, limit)
             vibrate()
             DebugLog.add("NUDGE: limit $limit crossed at $todayTotal")
         }

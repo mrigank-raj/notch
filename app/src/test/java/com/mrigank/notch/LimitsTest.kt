@@ -97,4 +97,20 @@ class LimitsTest {
         assertEquals(Mood.ANGRY, moodFor(9, 5))
         assertTrue(shouldNudge(10, 5, emptySet()))
     }
+
+    // --- tap to peek copy (spec §5, P58: minutes omitted until M6) ---
+    @Test fun `peek lines for each mood match the spec examples without minutes`() {
+        assertEquals("12. Cute." to "12 of 50 today", peekLines(12, 50))
+        assertEquals("31. I see you." to "31 of 50 today", peekLines(31, 50))
+        assertEquals("44 of 50. Really?" to "6 left", peekLines(44, 50))
+        assertEquals("50 of 50. Really?" to "0 left", peekLines(50, 50))
+        assertEquals("59. Sure, one more." to "9 over", peekLines(59, 50))
+        assertEquals("78. Put. It. Down." to "28 over", peekLines(78, 50))
+    }
+
+    @Test fun `peek bar fill caps at 100 percent`() {
+        assertEquals(.24f, peekFill(12, 50), .001f)
+        assertEquals(1f, peekFill(50, 50), .001f)
+        assertEquals(1f, peekFill(78, 50), .001f)
+    }
 }

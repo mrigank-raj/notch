@@ -168,3 +168,91 @@ class PillView(context: Context) : LinearLayout(context) {
         private val GLOW_RED = Color.parseColor("#FF3B30")
     }
 }
+
+/** Progress bar for the peek card (spec §5): 4dp, track #2A2A2A, fill white (red #FF453A in Angry). */
+class PeekBar(context: Context) : View(context) {
+    var fill = 0f
+        set(v) { field = v; invalidate() }
+    var fillColor = Color.WHITE
+        set(v) { field = v; invalidate() }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+
+    override fun onDraw(c: Canvas) {
+        val rad = height / 2f
+        paint.color = TRACK; r.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawRoundRect(r, rad, rad, paint)
+        if (fill > 0f) { paint.color = fillColor; r.right = width * fill; c.drawRoundRect(r, rad, rad, paint) }
+    }
+
+    private companion object { val TRACK = Color.parseColor("#2A2A2A") }
+}
+
+/**
+ * Tap-to-peek card (spec §5): black, radius 24dp, padding 14dp × 12dp. Row 1: animated eyes 60×33dp + mood line
+ * (white 15sp weight 900); row 2: details (#A8A8A8 12sp weight 600); row 3: progress bar. Same mood motion as the pill.
+ */
+class PeekCard(context: Context) : LinearLayout(context) {
+    private val dp = resources.displayMetrics.density
+    val eyes = EyesView(context)
+    private val line = TextView(context).apply {
+        setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = weight(900); includeFontPadding = false
+    }
+    private val details = TextView(context).apply {
+        setTextColor(Color.parseColor("#A8A8A8")); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        typeface = weight(600); includeFontPadding = false
+    }
+    private val bar = PeekBar(context)
+    var mood = Mood.UNBOTHERED
+        private set
+    private var moodStart = 0L
+    private var glow = 0f
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FF3B30") }
+    private val glowRect = RectF()
+    private val radius = 24 * dp
+
+    init {
+        orientation = VERTICAL
+        setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+        background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = radius }
+        addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(eyes, LayoutParams((60 * dp).toInt(), (33 * dp).toInt()))
+            addView(line, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = (10 * dp).toInt() })
+        })
+        addView(details, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() })
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (4 * dp).toInt()).apply { topMargin = (8 * dp).toInt() })
+    }
+
+    /** Fill in today's numbers (minutes omitted until M6, P58). */
+    fun bind(count: Int, limit: Int) {
+        val (l1, l2) = peekLines(count, limit)
+        line.text = l1; details.text = l2
+        bar.fill = peekFill(count, limit)
+        bar.fillColor = if (moodFor(count, limit) == Mood.ANGRY) Color.parseColor("#FF453A") else Color.WHITE
+    }
+
+    fun setMood(m: Mood, nowMs: Long) { if (m != mood) { mood = m; moodStart = nowMs } }
+
+    fun tick(nowMs: Long) {
+        val t = nowMs - moodStart
+        eyes.pose = MoodMotion.eyes(mood, t)
+        val i = MoodMotion.island(mood, t)
+        translationX = i.tx * dp; translationY = i.ty * dp
+        scaleX = i.scaleX; scaleY = i.scaleY; rotation = i.rotation
+        if (i.glow != glow) { glow = i.glow; invalidate() }
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (glow > 0f) {
+            val r = 4 * dp
+            glowRect.set(-r, -r, width + r, height + r)
+            glowPaint.alpha = (glow * 255).toInt()
+            canvas.drawRoundRect(glowRect, radius + r, radius + r, glowPaint)
+        }
+        super.draw(canvas)
+    }
+
+    private fun weight(w: Int) =
+        if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, w, false) else Typeface.DEFAULT_BOLD
+}

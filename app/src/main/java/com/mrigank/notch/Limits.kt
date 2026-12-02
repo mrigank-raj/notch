@@ -76,3 +76,18 @@ fun moodFor(count: Int, limit: Int): Mood = when {
 
 /** E23/P14: nudge when the count is over today's limit and this limit value hasn't been nudged today. */
 fun shouldNudge(count: Int, limit: Int, nudgedToday: Set<Int>) = count > limit && limit !in nudgedToday
+
+/**
+ * Tap-to-peek copy (spec §5): mood line and details line. The "about {min} min" parts are omitted until time
+ * tracking exists (P58, restored in M6).
+ */
+fun peekLines(count: Int, limit: Int): Pair<String, String> = when (moodFor(count, limit)) {
+    Mood.UNBOTHERED -> "$count. Cute." to "$count of $limit today"
+    Mood.SIDE_EYE -> "$count. I see you." to "$count of $limit today"
+    Mood.REALLY -> "$count of $limit. Really?" to "${limit - count} left"
+    Mood.EYE_ROLL -> "$count. Sure, one more." to "${count - limit} over"
+    Mood.ANGRY -> "$count. Put. It. Down." to "${count - limit} over"
+}
+
+/** Progress bar fill (spec §5): min(pct, 100%). */
+fun peekFill(count: Int, limit: Int): Float = (count.toFloat() / limit).coerceIn(0f, 1f)
