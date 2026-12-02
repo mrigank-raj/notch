@@ -28,28 +28,30 @@ class LimitsTest {
         assertEquals(50, LimitState().limitOn(d1))
     }
 
-    // --- colours (P2, L16) ---
-    @Test fun `colours for limit 5 match the M5 test plan`() {
-        val c = (1..7).map { pillColour(it, 5) }
-        assertEquals(listOf(PillColour.GREEN, PillColour.GREEN, PillColour.GREEN, // 1-3: under 75% (3.75)
-            PillColour.YELLOW, PillColour.YELLOW,                               // 4-5: from 75% up to the limit
-            PillColour.RED, PillColour.RED), c)                                 // 6+: over the limit
+    // --- moods (P54, spec §2) ---
+    @Test fun `mood boundaries for limit 50`() {
+        assertEquals(Mood.UNBOTHERED, moodFor(24, 50))  // 48%
+        assertEquals(Mood.SIDE_EYE, moodFor(25, 50))    // exactly 50%
+        assertEquals(Mood.SIDE_EYE, moodFor(37, 50))    // 74%
+        assertEquals(Mood.REALLY, moodFor(38, 50))      // 76%
+        assertEquals(Mood.REALLY, moodFor(50, 50))      // exactly the limit: not over (P2)
+        assertEquals(Mood.EYE_ROLL, moodFor(51, 50))    // limit + 1
+        assertEquals(Mood.EYE_ROLL, moodFor(62, 50))    // 124%
+        assertEquals(Mood.ANGRY, moodFor(63, 50))       // 126%
     }
 
-    @Test fun `exactly 75 percent is yellow, at the limit is yellow, limit plus one is red`() {
-        assertEquals(PillColour.GREEN, pillColour(37, 50))
-        assertEquals(PillColour.YELLOW, pillColour(38, 50)) // 38 >= 37.5
-        assertEquals(PillColour.YELLOW, pillColour(30, 40)) // exactly 75%
-        assertEquals(PillColour.YELLOW, pillColour(50, 50))
-        assertEquals(PillColour.RED, pillColour(51, 50))
+    @Test fun `exact threshold percentages`() {
+        assertEquals(Mood.REALLY, moodFor(30, 40))      // exactly 75%
+        assertEquals(Mood.EYE_ROLL, moodFor(50, 40))    // exactly 125%: still Eye-roll
+        assertEquals(Mood.ANGRY, moodFor(51, 40))       // just over 125%
+        assertEquals(Mood.UNBOTHERED, moodFor(0, 5))
     }
 
-    @Test fun `owner report - 382 reels with the default limit 50 is red, and so is the nudge`() {
+    @Test fun `owner report - 382 reels with the default limit 50 is way over, and the nudge is due`() {
         val limit = LimitState().limitOn(d1)                        // default, nothing saved yet
         assertEquals(50, limit)
-        assertEquals(PillColour.RED, pillColour(382, limit))        // pill
-        assertTrue(shouldNudge(383, limit, emptySet()))             // next counted reel nudges...
-        assertEquals(PillColour.RED, pillColour(383, limit))        // ...in red
+        assertEquals(Mood.ANGRY, moodFor(382, limit))
+        assertTrue(shouldNudge(383, limit, emptySet()))
     }
 
     // --- standing limit (P12, E18) ---
@@ -91,8 +93,8 @@ class LimitsTest {
     }
 
     @Test fun `lowering below today's count nudges on the next counted reel, not before`() {
-        // At 9 with limit 10, lower to 5: red immediately (colour), but a nudge only comes with the next count.
-        assertEquals(PillColour.RED, pillColour(9, 5))
+        // At 9 with limit 10, lower to 5: the mood changes immediately (180% = Angry), a nudge only with the next count.
+        assertEquals(Mood.ANGRY, moodFor(9, 5))
         assertTrue(shouldNudge(10, 5, emptySet()))
     }
 }

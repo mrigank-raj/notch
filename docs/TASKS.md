@@ -134,9 +134,9 @@ Chrome counting itself moved into M2 (P36).
 
 Built in five reviewed steps. After each: install, screenshot or screen recording of the pill, commit, push, stop for review.
 
-- [ ] **a) Collapsed pill with eyes, all 5 mood poses static.** Black 40dp pill, eyes 66×36dp from the 80×44 viewBox, count 18sp weight 900 tabular. Mood from pct with thresholds in config. Position per OQ-30 (default P51)
+- [ ] **a) Collapsed pill with eyes, all 5 mood poses static.** Black 40dp pill, eyes 66×36dp from the 80×44 viewBox, count 18sp weight 900 tabular. Mood from pct with thresholds in config. Position: status bar, 3dp from the top (P57)
 - [ ] **b) Mood animations.** Port of every keyframe track in spec §4 / Cartoon.dc.html; island motion; Angry red glow; count pop kept. Frame loop only while visible, 30 fps cap (E62)
-- [ ] **c) Tap to peek.** Pill takes taps (P56); 380ms spring open, card per spec §5 with mood line, details, progress bar; 1.5s; tap again restarts. Needs OQ-31, OQ-32
+- [ ] **c) Tap to peek.** Pill takes taps (P56); 380ms spring open, card per spec §5 with mood line, details, progress bar; 1.5s; tap again restarts. Minutes omitted until M6 (P58); margin accepted (P59)
 - [ ] **d) Limit-crossed card.** Replaces the expanded nudge (P55): opens by itself for 4s, Eye-roll eyes, 2dp white border, full bar, one 300ms vibration; one-nudge rules unchanged. Needs OQ-31
 - [ ] **e) Reduced-motion fallback.** System "Remove animations" → static mood poses, no loops (spec §8); content description "Notch: {count} reels today. Tap to see details."
 
@@ -147,6 +147,7 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 - [ ] Session timer (screen off, idle, viewer close)
 - [ ] Time per day per surface in `DayStore`
 - [ ] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range
+- [ ] Restore the minutes in the pill's peek and limit-crossed lines ("about {min} min") now that time is tracked (P58)
 - [ ] Service-off banner on the home/stats screen with a "Fix" button that opens Accessibility settings (P39). No background notification check (E46)
 - [ ] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17)
 - [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked

@@ -4,11 +4,7 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-| # | Question | Why it matters | Blocks |
-|---|---|---|---|
-| OQ-30 | **Position conflict.** Spec §3 places the pill "top-centre, 3dp from the top of the screen", which is the status bar. P51 (today) moved it into the content area, ~17% down, and your message says position is unchanged. I'll keep **P51 (17% down)** unless you say otherwise. | They put the pill in different places. | M5b step a |
-| OQ-31 | **`{min}` needs time tracking, which isn't built yet.** The peek details and the limit-crossed card show "about {min} min", which must be real tracked watch time (spec: never estimate from the count). Time tracking is M6. Options: (a) pull time tracking (the session timer + seconds in DayStore, L22/P4) into M5b before step c; (b) ship steps c and d without the minutes until M6; (c) hide only the minutes part of those lines until M6. | Steps c and d can't show real minutes otherwise. | M5b steps c, d |
-| OQ-32 | **Touch trade-off at the P51 position.** The spec's trade-off assumed a status-bar pill (notifications). In the content area: (1) a swipe that starts on the pill won't move the reel, and a tap on it won't pause the video; (2) the pill's window needs a small transparent margin (~8-10dp) so the pop, shake, tilt and red glow aren't clipped, and that margin will also catch touches. Android has no public way to make only part of an overlay window touchable. Accept? | Small dead zone in the middle-top of the video. | M5b step c |
+None right now.
 
 
 ## Later (v2)
@@ -49,3 +45,6 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 | OQ-27 | Service off after a force-stop | Banner with a "Fix" button on the home/stats screen; no background notification check (P39, E46). | Product | 2026-12-02 |
 | OQ-28 | Instagram no-Reels-tab layout | Count full-screen vertical-swipe reels anywhere, not inline feed autoplay; investigate the signal without blocking; multi-layout config (P40, E47). | Product | 2026-12-02 |
 | OQ-29 | Pill vs. 4+ notification icons | (c) accept occasional overlap; known limitation (P48). | Product | 2026-12-02 |
+| OQ-30 | Pill position | Status bar, Dynamic Island style; supersedes P51 (P57). | Product | 2026-12-03 |
+| OQ-31 | `{min}` before time tracking | Hide only the minutes part until M6 (P58). | Product | 2026-12-03 |
+| OQ-32 | Touch margin | Acceptable; known limitation (P59). | Product | 2026-12-03 |

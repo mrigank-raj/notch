@@ -1,66 +1,46 @@
 package com.mrigank.notch
 
 import android.accessibilityservice.AccessibilityService
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.TextView
 
 /**
- * The pill: "▶ count" for today (P3, P46), horizontally centred in the content area, ~17% down the screen (P51),
- * where the eyes are after each swipe. Drawn as
- * TYPE_ACCESSIBILITY_OVERLAY, so no "display over other apps" permission (L9). Not touchable: taps go through.
- * Background = state colour (P47, L16): green / yellow / red against today's limit. Nudge: expands with a message (P13).
+ * Pill v2 (P52-P57): cartoon eyes + count, top-centre in the status bar, Dynamic Island style. Drawn as
+ * TYPE_ACCESSIBILITY_OVERLAY (no overlay permission, L9). Step a: static mood poses; touches still pass through
+ * (tap-to-peek arrives in step c).
  */
 class PillOverlay(private val service: AccessibilityService) {
 
-    // --- Position: the only values to tune (P51) ---
-    /** Pill centre as a fraction of the screen's long side, from the top. 0.17 ≈ 408 px on NP1 (2400 px). */
-    private val centreFromTop = 0.17f
+    // --- Position and margins: the only values to tune (P57, P59) ---
+    private val dp = service.resources.displayMetrics.density
+    private val topGap = (3 * dp).toInt()     // pill top edge, from the top of the screen (spec §3)
+    private val marginH = (12 * dp).toInt()   // transparent room so the pop isn't clipped
+    private val marginBottom = (6 * dp).toInt()
 
     private val wm = service.getSystemService(WindowManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private val dp = service.resources.displayMetrics.density
-    private val pillHeight = (30 * dp).toInt()
-    private val popPadH = (10 * dp).toInt() // transparent room around the pill so the 15% pop isn't clipped
-    private val popPadV = (3 * dp).toInt()
     private var shown = false
     private var lastCount = -1
     private var nudging = false
-    private val maxPillWidth = (160 * dp).toInt()
-    private val bg = GradientDrawable()
 
-    private val pill = TextView(service).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        minWidth = (72 * dp).toInt()
-        maxWidth = maxPillWidth // lifted during a nudge
-        maxLines = 1
-        setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-        background = bg.apply { cornerRadius = pillHeight / 2f }
-    }
-
+    private val pill = PillView(service)
     private val window = FrameLayout(service).apply {
-        setPadding(popPadH, popPadV, popPadH, popPadV)
-        addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, pillHeight))
+        setPadding(marginH, topGap, marginH, marginBottom)
+        clipChildren = false
+        addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (PillView.HEIGHT_DP * dp).toInt()))
     }
 
     private val hideNow = Runnable { if (shown) { wm.removeView(window); shown = false } }
 
-    fun show(count: Int, colour: PillColour) {
+    fun show(count: Int, mood: Mood) {
         handler.removeCallbacks(hideNow)
-        applyColour(colour)
-        if (!nudging) pill.text = "$PLAY $count"
+        if (nudging) pill.eyes.pose = EyePose.rest(mood) else pill.show(count, mood)
         if (!shown) {
             wm.addView(window, params()); shown = true
         } else if (count > lastCount && lastCount >= 0 && !nudging) {
@@ -69,31 +49,17 @@ class PillOverlay(private val service: AccessibilityService) {
         lastCount = count
     }
 
-    /** Limit crossed (P13): expand with the message for 4 s, then back to the count. Caller vibrates. */
-    fun nudge(count: Int, colour: PillColour) {
-        show(count, colour)
+    /** Limit crossed (P13). Temporary until step d replaces it with the limit-crossed card (P55). Caller vibrates. */
+    fun nudge(count: Int, mood: Mood) {
+        show(count, mood)
         nudging = true
-        pill.maxWidth = Int.MAX_VALUE
-        pill.text = service.getString(R.string.nudge_message, count)
+        pill.count.text = service.getString(R.string.nudge_message, count)
         pop()
         handler.removeCallbacks(endNudge)
         handler.postDelayed(endNudge, LimitRules.NUDGE_MS)
     }
 
-    private val endNudge = Runnable {
-        nudging = false
-        pill.maxWidth = maxPillWidth
-        pill.text = "$PLAY $lastCount"
-    }
-
-    private fun applyColour(c: PillColour) {
-        val (fill, edge, text) = when (c) {
-            PillColour.GREEN -> Triple(GREEN, GREEN_EDGE, DARK_TEXT)
-            PillColour.YELLOW -> Triple(YELLOW, YELLOW_EDGE, DARK_TEXT)
-            PillColour.RED -> Triple(RED, RED_EDGE, Color.WHITE)
-        }
-        bg.setColor(fill); bg.setStroke((1 * dp).toInt().coerceAtLeast(1), edge); pill.setTextColor(text)
-    }
+    private val endNudge = Runnable { nudging = false; pill.count.text = lastCount.toString() }
 
     /** Debounced, so a brief non-reel URL during Chrome page load or a quick settle doesn't make the pill flicker. */
     fun hide() {
@@ -102,9 +68,10 @@ class PillOverlay(private val service: AccessibilityService) {
 
     fun destroy() { handler.removeCallbacks(hideNow); handler.removeCallbacks(endNudge); hideNow.run() }
 
-    /** Count went up: scale up ~15% and back over ~200 ms (P47). No sound, no vibration. */
+    /** Count went up: scale up ~15% and back over ~200 ms (P47, kept by spec §4). */
     private fun pop() {
         pill.animate().cancel()
+        pill.pivotY = 0f
         pill.animate().scaleX(POP_SCALE).scaleY(POP_SCALE).setDuration(POP_MS / 2).withEndAction {
             pill.animate().scaleX(1f).scaleY(1f).setDuration(POP_MS / 2)
         }
@@ -118,26 +85,15 @@ class PillOverlay(private val service: AccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = ((screenLongSidePx() * centreFromTop) - pillHeight / 2f - popPadV).toInt().coerceAtLeast(0)
+        y = 0 // the window's top padding puts the pill 3dp from the top
         if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
     }
 
-    private fun screenLongSidePx(): Int =
-        if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { maxOf(it.width(), it.height()) }
-        else service.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
-
     private companion object {
         const val HIDE_DEBOUNCE_MS = 400L
         const val POP_MS = 200L
         const val POP_SCALE = 1.15f
-        /** ▶ + text-presentation selector, so Android draws a plain glyph, not a coloured emoji (P46). */
-        const val PLAY = "▶︎"
-        // State colours (P47, E59). Outline keeps the edge visible on light status bars.
-        val GREEN = Color.parseColor("#34C759"); val GREEN_EDGE = Color.parseColor("#1E8E3E")
-        val YELLOW = Color.parseColor("#FFCC00"); val YELLOW_EDGE = Color.parseColor("#B38F00")
-        val RED = Color.parseColor("#D93025"); val RED_EDGE = Color.parseColor("#A50E0E")
-        val DARK_TEXT = Color.parseColor("#062B12") // ~7:1 on green, ~12:1 on yellow; white on red (~4.6:1)
     }
 }

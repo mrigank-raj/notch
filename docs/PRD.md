@@ -46,7 +46,8 @@ A small pill near the top of the content area (P51). It shows today's live count
 - [ ] Pulling down the notification shade while in Reels doesn't hide the pill (P19). Split screen is out of scope; whatever the normal rules produce is accepted.
 - [ ] The number on the pill equals today's total across all surfaces (P3).
 - [ ] No "display over other apps" permission is requested. The pill is drawn by the accessibility service.
-- [ ] The pill sits centred in the content area, ~17% down the screen (P51), below Chrome's address bar and the apps' top icons. Touches pass through.
+- [ ] The pill sits top-centre in the status bar, Dynamic Island style (P57).
+- Known limitations (P59): a notifications swipe starting on the pill or its ~10dp margin won't open them; the pill can cover notification icons.
 
 ## F3. Daily limit and colours
 

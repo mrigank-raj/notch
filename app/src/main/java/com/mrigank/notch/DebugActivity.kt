@@ -43,7 +43,12 @@ class DebugActivity : Activity() {
                 button("Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 verboseBtn,
             ))
-            addView(row(button("Daily limit") { startActivity(Intent(context, LimitActivity::class.java)) }))
+            val preview = moodPreview().apply { visibility = View.GONE }
+            addView(row(
+                button("Daily limit") { startActivity(Intent(context, LimitActivity::class.java)) },
+                button("Mood preview") { preview.visibility = if (preview.visibility == View.GONE) View.VISIBLE else View.GONE },
+            ))
+            addView(preview)
             addView(row(
                 button("Refresh") { render() },
                 button("Copy") { copyLog() },
@@ -80,6 +85,24 @@ class DebugActivity : Activity() {
         status.text = "$service\nToday: $perSurface · total ${counts.values.sum()} · limit $limit"
         verboseBtn.text = if (DebugLog.verbose) "Verbose: ON" else "Verbose: OFF"
         log.text = DebugLog.dump().ifEmpty { "(no events yet)" }
+    }
+
+    /** Design review aid (M5b): the real pill view in each mood at real size, spec example counts vs limit 50. */
+    private fun moodPreview() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(0xFF2E3A33.toInt())
+        val dp = resources.displayMetrics.density
+        setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+        listOf(12 to "Unbothered", 31 to "Side-eye", 44 to "Really?", 63 to "Eye-roll", 78 to "Angry").forEach { (n, name) ->
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(PillView(context).apply { show(n, moodFor(n, 50)) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (PillView.HEIGHT_DP * dp).toInt()))
+                addView(TextView(context).apply { text = "  $name"; textSize = 15f; setTextColor(android.graphics.Color.WHITE) })
+                setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+            })
+        }
     }
 
     private fun copyLog() {

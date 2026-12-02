@@ -12,6 +12,12 @@ object LimitRules {
     const val NUDGE_VIBRATE_MS = 300L
     const val RAISE_PHRASE = "I want more reels today"
 
+    // Mood thresholds, percent of today's limit (P54, spec §2)
+    const val SIDE_EYE_FROM_PCT = 50     // Side-eye from 50%
+    const val REALLY_FROM_PCT = 75       // Really? from 75% up to and including 100%
+    const val EYE_ROLL_ABOVE_PCT = 100   // Eye-roll above 100% up to and including 125%
+    const val ANGRY_ABOVE_PCT = 125      // Angry above 125%
+
     fun inRange(n: Int) = n in MIN..MAX
 
     /** E19: lowercase, drop everything except letters/digits/spaces, collapse spaces, trim. */
@@ -56,13 +62,16 @@ data class LimitState(
     fun raiseToday(n: Int, date: String) = normalized(date).copy(todayRaise = n, todayRaiseDate = date)
 }
 
-enum class PillColour { GREEN, YELLOW, RED }
+/** The pill's 5 moods (P54, spec §2). */
+enum class Mood { UNBOTHERED, SIDE_EYE, REALLY, EYE_ROLL, ANGRY }
 
-/** P2/L16: green < 75% of the limit, yellow from 75% up to the limit itself, red from limit + 1. */
-fun pillColour(count: Int, limit: Int): PillColour = when {
-    count > limit -> PillColour.RED
-    count * 4 >= limit * 3 -> PillColour.YELLOW
-    else -> PillColour.GREEN
+/** pct = count / limit, in integer percent maths against the thresholds in [LimitRules] (no float rounding). */
+fun moodFor(count: Int, limit: Int): Mood = when {
+    count * 100 < limit * LimitRules.SIDE_EYE_FROM_PCT -> Mood.UNBOTHERED
+    count * 100 < limit * LimitRules.REALLY_FROM_PCT -> Mood.SIDE_EYE
+    count * 100 <= limit * LimitRules.EYE_ROLL_ABOVE_PCT -> Mood.REALLY    // count == limit is still "not over" (P2)
+    count * 100 <= limit * LimitRules.ANGRY_ABOVE_PCT -> Mood.EYE_ROLL
+    else -> Mood.ANGRY
 }
 
 /** E23/P14: nudge when the count is over today's limit and this limit value hasn't been nudged today. */
