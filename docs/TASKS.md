@@ -136,6 +136,7 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 
 - [x] **a) Collapsed pill with eyes, all 5 mood poses static.** Installed over Wi-Fi; mood preview + live pill on Shorts screenshotted (test-logs/m5b/). Awaiting owner review. Black 40dp pill, eyes 66×36dp from the 80×44 viewBox, count 18sp weight 900 tabular. Mood from pct with thresholds in config. Position: status bar, 3dp from the top (P57)
 - [x] **b) Mood animations.** Installed over Wi-Fi; static poses (P61), animated preview frames and live pill frames in test-logs/m5b/. Awaiting owner review. Port of every keyframe track in spec §4 / Cartoon.dc.html; island motion; Angry red glow; count pop kept. Frame loop only while visible, 30 fps cap (E62)
+- [x] Pill offset slider (P63), temporary, for tuning by eye; lock the owner's value in `PillOverlay.TOP_OFFSET_DP` afterwards
 - [ ] **c) Tap to peek.** Pill takes taps (P56); 380ms spring open, card per spec §5 with mood line, details, progress bar; 1.5s; tap again restarts. Minutes omitted until M6 (P58); margin accepted (P59)
 - [ ] **d) Limit-crossed card.** Replaces the expanded nudge (P55): opens by itself for 4s, Eye-roll eyes, 2dp white border, full bar, one 300ms vibration; one-nudge rules unchanged. Needs OQ-31
 - [ ] **e) Reduced-motion fallback.** System "Remove animations" → static mood poses, no loops (spec §8); content description "Notch: {count} reels today. Tap to see details."
@@ -184,4 +185,5 @@ Run this for every APK that leaves your phone, whatever the milestone.
   - "collect personal data": does the debug log record which apps are opened (removed in M2)? Are channel handles, titles and reel IDs kept **only in memory** (at most the last identity or its hash), and never in the database, files, logcat or the debug log? Only counts and times stored (P34).
   - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest (expected permissions: `VIBRATE` only, E60); `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
 - [ ] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
+- [ ] Remove the temporary "Pill offset" slider (`PillTuning.kt` and the debug-screen slider); the owner's tuned value lives in `PillOverlay.TOP_OFFSET_DP` (P63).
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.

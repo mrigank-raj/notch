@@ -18,9 +18,10 @@ import android.widget.FrameLayout
  */
 class PillOverlay(private val service: AccessibilityService) {
 
-    // --- Position and margins: the only values to tune (P57, P59) ---
+    // --- Position and margins: the only values to tune (P57, P59, P63) ---
     private val dp = service.resources.displayMetrics.density
-    private val topGap = (3 * dp).toInt()     // pill top edge, from the top of the screen (spec §3)
+    private val topGap = (6 * dp).toInt()     // transparent room above the pill for the pop and glow; the window sits
+                                              // this much above the pill's top edge
     private val marginH = (16 * dp).toInt()   // transparent room: pop (1.15x) + shake (5dp) + glow ring (4dp)
     private val marginBottom = (8 * dp).toInt() // slump (3dp), double take (1.09x), tilt (-3 deg)
 
@@ -47,6 +48,11 @@ class PillOverlay(private val service: AccessibilityService) {
             pill.tick(SystemClock.uptimeMillis())
             handler.postDelayed(this, FRAME_MS)
         }
+    }
+
+    init {
+        // TEMPORARY (P63): the debug slider moves a visible pill immediately.
+        PillTuning.onChange = { handler.post { if (shown) wm.updateViewLayout(window, params()) } }
     }
 
     private val hideNow = Runnable {
@@ -103,16 +109,19 @@ class PillOverlay(private val service: AccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = 0 // the window's top padding puts the pill 3dp from the top
+        // Pill top edge = offset from the top of the screen (TOP_OFFSET_DP, tuned via the debug slider for now, P63).
+        y = (PillTuning.offsetDp(service) * dp).toInt() - topGap
         if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
     }
 
-    private companion object {
-        const val HIDE_DEBOUNCE_MS = 400L
-        const val POP_MS = 200L
-        const val POP_SCALE = 1.15f
-        const val FRAME_MS = 33L // ~30 fps cap (E62)
+    companion object {
+        /** Pill top edge from the top of the screen. Spec says 3dp; owner is tuning it by eye (P63). */
+        const val TOP_OFFSET_DP = 10
+        private const val HIDE_DEBOUNCE_MS = 400L
+        private const val POP_MS = 200L
+        private const val POP_SCALE = 1.15f
+        private const val FRAME_MS = 33L // ~30 fps cap (E62)
     }
 }

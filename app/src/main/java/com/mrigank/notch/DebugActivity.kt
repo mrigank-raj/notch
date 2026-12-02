@@ -64,6 +64,7 @@ class DebugActivity : Activity() {
                 },
             ))
             addView(preview)
+            addView(offsetSlider())
             addView(row(
                 button("Refresh") { render() },
                 button("Copy") { copyLog() },
@@ -152,6 +153,27 @@ class DebugActivity : Activity() {
         getSystemService(ClipboardManager::class.java)
             .setPrimaryClip(ClipData.newPlainText("Notch log", DebugLog.dump()))
         Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show()
+    }
+
+    /** TEMPORARY (P63): tune the live pill's distance from the top of the screen, 0-40dp in 1dp steps. */
+    private fun offsetSlider() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val label = TextView(context).apply { textSize = 15f }
+        fun show(v: Int) { label.text = "Pill offset: ${v}dp from the top (temporary, P63)" }
+        val start = PillTuning.offsetDp(context)
+        show(start)
+        addView(label)
+        addView(android.widget.SeekBar(context).apply {
+            max = PillTuning.MAX_DP
+            progress = start
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar, v: Int, fromUser: Boolean) {
+                    show(v); PillTuning.setOffsetDp(context, v)
+                }
+                override fun onStartTrackingTouch(s: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar) {}
+            })
+        })
     }
 
     private companion object {
