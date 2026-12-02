@@ -43,6 +43,7 @@ class DebugActivity : Activity() {
                 button("Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 verboseBtn,
             ))
+            addView(row(button("Daily limit") { startActivity(Intent(context, LimitActivity::class.java)) }))
             addView(row(
                 button("Refresh") { render() },
                 button("Copy") { copyLog() },
@@ -71,10 +72,12 @@ class DebugActivity : Activity() {
         } else {
             "Service: OFF. Tap 'Accessibility settings' and turn on Notch."
         }
-        // Temporary until the pill exists (M4): today's counts per surface.
-        val counts = DayStore.get(this).counts(java.time.LocalDate.now().toString())
+        // Temporary until the stats screen (M6): today's counts per surface and today's limit.
+        val date = java.time.LocalDate.now().toString()
+        val counts = DayStore.get(this).counts(date)
         val perSurface = Surface.entries.joinToString(" · ") { "${it.key} ${counts[it] ?: 0}" }
-        status.text = "$service\nToday: $perSurface · total ${counts.values.sum()}"
+        val limit = LimitStore(this).limits(date).limitOn(date)
+        status.text = "$service\nToday: $perSurface · total ${counts.values.sum()} · limit $limit"
         verboseBtn.text = if (DebugLog.verbose) "Verbose: ON" else "Verbose: OFF"
         log.text = DebugLog.dump().ifEmpty { "(no events yet)" }
     }

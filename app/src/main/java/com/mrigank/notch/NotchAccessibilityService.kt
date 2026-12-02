@@ -10,6 +10,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -35,6 +38,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private var lastActiveDate: String? = null
     private var lastSnapshotAt = 0L
     private lateinit var pill: PillOverlay
+    private lateinit var settings: LimitStore
     private var todayTotal = 0     // pill number: today's total across surfaces (P3)
     // Screen on/off only TRIGGER an update; the pill reads the real state each time (E56). USER_PRESENT
     // was not delivered reliably on NP1, so unlocking is picked up via the window-list change it causes.
@@ -54,6 +58,7 @@ class NotchAccessibilityService : AccessibilityService() {
         serviceInfo = serviceInfo.apply { notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS }
         store = DayStore.get(this)
         pill = PillOverlay(this)
+        settings = LimitStore(this)
         val screen = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screen, RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenReceiver, screen)
@@ -112,7 +117,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private fun updatePill() {
         val usable = getSystemService(PowerManager::class.java).isInteractive &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (usable && engine.viewerOpen) pill.show(todayTotal) else pill.hide()
+        if (usable && engine.viewerOpen) pill.show(todayTotal, pillColour(todayTotal, todayLimit())) else pill.hide()
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
@@ -183,6 +188,23 @@ class NotchAccessibilityService : AccessibilityService() {
         store.increment(today, surface)
         todayTotal = store.counts(today).values.sum()
         DebugLog.add("COUNT +1 ${surface.key} (today: $todayTotal)")
+        // Nudge only from a counted reel, so never while inside Notch (P14). Once per limit value per day (E23).
+        val limit = todayLimit()
+        if (shouldNudge(todayTotal, limit, settings.nudged(today))) {
+            settings.addNudged(today, limit)
+            pill.nudge(todayTotal, pillColour(todayTotal, limit))
+            vibrate()
+            DebugLog.add("NUDGE: limit $limit crossed at $todayTotal")
+        }
+    }
+
+    private fun todayLimit(): Int = LocalDate.now().toString().let { settings.limits(it).limitOn(it) }
+
+    /** One short vibration for the nudge (P13). */
+    private fun vibrate() {
+        val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
+        else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+        v.vibrate(VibrationEffect.createOneShot(LimitRules.NUDGE_VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     /** Full display height in px (portrait). Page-jump threshold is a fraction of it (P42). */

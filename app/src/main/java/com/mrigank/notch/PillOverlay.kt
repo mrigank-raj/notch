@@ -19,7 +19,7 @@ import android.widget.TextView
 /**
  * The dynamic-island pill: "▶ count" for today (P3, P46), top-centre in the status bar (P31). Drawn as
  * TYPE_ACCESSIBILITY_OVERLAY, so no "display over other apps" permission (L9). Not touchable: taps go through.
- * Background = state colour (P47): green for now; yellow/red arrive with the limit in M5.
+ * Background = state colour (P47, L16): green / yellow / red against today's limit. Nudge: expands with a message (P13).
  */
 class PillOverlay(private val service: AccessibilityService) {
 
@@ -31,20 +31,19 @@ class PillOverlay(private val service: AccessibilityService) {
     private val popPadV = (3 * dp).toInt()
     private var shown = false
     private var lastCount = -1
+    private var nudging = false
+    private val maxPillWidth = (120 * dp).toInt()
+    private val bg = GradientDrawable()
 
     private val pill = TextView(service).apply {
-        setTextColor(TEXT)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         minWidth = (72 * dp).toInt()
-        maxWidth = (120 * dp).toInt() // keeps clear of the clock and status icons (E57)
+        maxWidth = maxPillWidth // keeps clear of the clock and status icons (E57); lifted during a nudge
         maxLines = 1
         setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-        background = GradientDrawable().apply {
-            setColor(GREEN); cornerRadius = pillHeight / 2f
-            setStroke((1 * dp).toInt().coerceAtLeast(1), GREEN_EDGE) // edge stays visible on a light status bar
-        }
+        background = bg.apply { cornerRadius = pillHeight / 2f }
     }
 
     private val window = FrameLayout(service).apply {
@@ -54,15 +53,42 @@ class PillOverlay(private val service: AccessibilityService) {
 
     private val hideNow = Runnable { if (shown) { wm.removeView(window); shown = false } }
 
-    fun show(count: Int) {
+    fun show(count: Int, colour: PillColour) {
         handler.removeCallbacks(hideNow)
-        pill.text = "$PLAY $count"
+        applyColour(colour)
+        if (!nudging) pill.text = "$PLAY $count"
         if (!shown) {
             wm.addView(window, params()); shown = true
-        } else if (count > lastCount && lastCount >= 0) {
+        } else if (count > lastCount && lastCount >= 0 && !nudging) {
             pop()
         }
         lastCount = count
+    }
+
+    /** Limit crossed (P13): expand with the message for 4 s, then back to the count. Caller vibrates. */
+    fun nudge(count: Int, colour: PillColour) {
+        show(count, colour)
+        nudging = true
+        pill.maxWidth = Int.MAX_VALUE
+        pill.text = service.getString(R.string.nudge_message, count)
+        pop()
+        handler.removeCallbacks(endNudge)
+        handler.postDelayed(endNudge, LimitRules.NUDGE_MS)
+    }
+
+    private val endNudge = Runnable {
+        nudging = false
+        pill.maxWidth = maxPillWidth
+        pill.text = "$PLAY $lastCount"
+    }
+
+    private fun applyColour(c: PillColour) {
+        val (fill, edge, text) = when (c) {
+            PillColour.GREEN -> Triple(GREEN, GREEN_EDGE, DARK_TEXT)
+            PillColour.YELLOW -> Triple(YELLOW, YELLOW_EDGE, DARK_TEXT)
+            PillColour.RED -> Triple(RED, RED_EDGE, Color.WHITE)
+        }
+        bg.setColor(fill); bg.setStroke((1 * dp).toInt().coerceAtLeast(1), edge); pill.setTextColor(text)
     }
 
     /** Debounced, so a brief non-reel URL during Chrome page load or a quick settle doesn't make the pill flicker. */
@@ -70,7 +96,7 @@ class PillOverlay(private val service: AccessibilityService) {
         if (shown) { handler.removeCallbacks(hideNow); handler.postDelayed(hideNow, HIDE_DEBOUNCE_MS) }
     }
 
-    fun destroy() { handler.removeCallbacks(hideNow); hideNow.run() }
+    fun destroy() { handler.removeCallbacks(hideNow); handler.removeCallbacks(endNudge); hideNow.run() }
 
     /** Count went up: scale up ~15% and back over ~200 ms (P47). No sound, no vibration. */
     private fun pop() {
@@ -109,8 +135,10 @@ class PillOverlay(private val service: AccessibilityService) {
         const val POP_SCALE = 1.15f
         /** ▶ + text-presentation selector, so Android draws a plain glyph, not a coloured emoji (P46). */
         const val PLAY = "▶︎"
-        val GREEN = Color.parseColor("#34C759")      // state colour: under 75% of the limit (P47)
-        val GREEN_EDGE = Color.parseColor("#1E8E3E") // thin outline for light status bars
-        val TEXT = Color.parseColor("#062B12")       // ~7:1 contrast on GREEN
+        // State colours (P47, E59). Outline keeps the edge visible on light status bars.
+        val GREEN = Color.parseColor("#34C759"); val GREEN_EDGE = Color.parseColor("#1E8E3E")
+        val YELLOW = Color.parseColor("#FFCC00"); val YELLOW_EDGE = Color.parseColor("#B38F00")
+        val RED = Color.parseColor("#D93025"); val RED_EDGE = Color.parseColor("#A50E0E")
+        val DARK_TEXT = Color.parseColor("#062B12") // ~7:1 on green, ~12:1 on yellow; white on red (~4.6:1)
     }
 }

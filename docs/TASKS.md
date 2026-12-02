@@ -104,18 +104,21 @@ Chrome counting itself moved into M2 (P36).
 - [x] Step 5 (lock/unlock) with the owner: passes after E56 (pill came back after unlock only once the state is read directly)
 - [x] Pill restyle (P47, E57): green state colour, dark text, pop on count, bigger. Screenshot on Shorts taken
 - [x] OQ-29 → accepted as a known limitation (P48)
-- [ ] Owner: step 8 (tap next to the pill) by hand, then dogfooding (P45)
+- [x] Owner: step 8 ✅ (pill blocks nothing; shade works with the pill showing), pop ✅
+
+**M4 status:** done, signed off 2026-12-02 (P50). Dogfooding continues (P45).
 
 **How to test on the phone:** open Reels. The pill appears in about 1s. Swipe, and the number goes up. Pull down the notification shade: the pill stays. Go to the feed, home, another app, or turn the screen off: the pill is gone each time. Repeat in YouTube Shorts and Chrome + Instagram.
 
 ## M5: Daily limit, colours, nudge, raise friction
 
-- [ ] Settings storage: standing limit (default 50, range 5–500), pending raise from tomorrow, today-only raise (E18)
-- [ ] Standing limit screen: lowering applies instantly (clears today's raise); raising applies from tomorrow
-- [ ] Today-only raise screen: 30s wait that restarts on leave (E20), then the phrase (E19)
-- [ ] Pill colours green/yellow/red against today's limit
-- [ ] Nudge: 4s expand, "Limit crossed. {count} reels today", one 300ms vibration; one per limit crossed (E23)
-- [ ] JUnit tests: phrase matching, today's limit resolution, nudge-once-per-limit
+- [x] Settings storage: standing limit (default 50, range 5–500), pending raise from tomorrow, today-only raise (E18) → `LimitStore`
+- [x] Standing limit screen: lowering applies instantly (clears today's raise); raising applies from tomorrow
+- [x] Today-only raise screen: 30s wait that restarts on leave (E20), then the phrase (E19)
+- [x] Pill colours green/yellow/red against today's limit (E59)
+- [x] Nudge: 4s expand, "Limit crossed. {count} reels today", one 300ms vibration; one per limit crossed (E23, E60)
+- [x] JUnit tests: phrase matching, today's limit resolution, colours, nudge-once-per-limit (10 tests; 34 total)
+- [ ] Owner's on-phone test (below)
 
 **How to test on the phone:** set the standing limit to 5 (the minimum).
 1. Open Reels and swipe: reels 1–3 green, 4–5 yellow (5 = limit), 6 red plus the nudge (4s, vibration), 7+ red with no nudge.
@@ -163,6 +166,6 @@ Run this for every APK that leaves your phone, whatever the milestone.
   - "shows your count at the top of the screen": is the pill built? (M4)
   - "does not read your messages": does the code read text only where E24 allows?
   - "collect personal data": does the debug log record which apps are opened (removed in M2)? Are channel handles, titles and reel IDs kept **only in memory** (at most the last identity or its hash), and never in the database, files, logcat or the debug log? Only counts and times stored (P34).
-  - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest; `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
+  - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest (expected permissions: `VIBRATE` only, E60); `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
 - [ ] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.
