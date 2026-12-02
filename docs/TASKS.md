@@ -27,7 +27,9 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] Rerun: Chrome + YouTube (verified: one url bar change per swipe)
 - [x] YouTube reel identity found: `@handle` + title (P33); sponsored shorts fall back (E33)
 - [x] Viewer-text logging replaced by identity-change logging with no text (P34, E32)
-- [ ] Human half-swipe test on Shorts (owner swipes, I log)
+- [x] Human half-swipe test on Shorts (2026-12-02): identity matched the owner's report exactly. Snap-backs = 0, one half-swipe that went too far = 1, 3 full swipes = 3 (one was an ad: fallback). Half-swipe 1 lost to log buffer overflow (E35)
+
+**M1 status:** done, pending owner sign-off.
 
 **How to test on the phone:** run by me over adb (see the testing rules), then the 2-minute human half-swipe test.
 
@@ -38,7 +40,9 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [ ] Instagram app: viewer = visible `clips_viewer_view_pager`; identity = pager index (E34)
 - [ ] Identity privacy (P34): handles/titles/IDs in memory only; at most the last identity hash; nothing in DB, files or logs
 - [ ] "Left the viewer" uses the active-window ownership check, never the event's package alone (P27, E31)
-- [ ] Decide the final event batching value (E28)
+- [ ] Decide the final event batching value (E28). At 0ms the logcat buffer overflowed during a 90s test (E35)
+- [ ] Test logs: capture logcat to a file continuously during on-device tests (`adb logcat -s Notch > file` in the background) so the buffer can't drop lines
+- [ ] Investigate a better fallback for missing identity: count a settled burst only if a `reel_recycler` scroll event jumps ≥ ~500px (E35)
 - [ ] JUnit tests for the engine: swipe = +1, burst of scroll events = +1, back-swipe = +1, first reel = +1, snap-back = 0 (only if an identity signal exists), overlay-app window event while in viewer = no close
 - [ ] `DayStore` (SQLite): count per day per surface
 - [ ] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
