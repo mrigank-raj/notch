@@ -3,6 +3,7 @@
 One milestone at a time. Each one ends with on-phone testing and your sign-off before the next starts.
 
 **Order changed on 2026-12-02 (P30, E30):** Chrome moved from M6 to M3, right after app counting. Old numbers → new: pill M3→M4, limit M4→M5, stats M5→M6, Chrome M6→M3. Decision entries dated before this change use the old numbers.
+**Then (P36):** Chrome counting moved into M2. M3 now holds only the Chrome hidden-bar fallback (blocked on OQ-26).
 
 ## Testing rules
 
@@ -29,38 +30,45 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] Viewer-text logging replaced by identity-change logging with no text (P34, E32)
 - [x] Human half-swipe test on Shorts (2026-12-02): identity matched the owner's report exactly. Snap-backs = 0, one half-swipe that went too far = 1, 3 full swipes = 3 (one was an ad: fallback). Half-swipe 1 lost to log buffer overflow (E35)
 
-**M1 status:** done, pending owner sign-off.
+**M1 status:** done, approved 2026-12-02.
 
 **How to test on the phone:** run by me over adb (see the testing rules), then the 2-minute human half-swipe test.
 
-## M2: Counting for the YouTube and Instagram apps, saved daily
+## M2: Counting for the YouTube app, Instagram app and Chrome, saved daily
 
-- [ ] `DetectionEngine`: viewer open/close (viewer IDs) plus the settle rule
-- [ ] YouTube: identity = hash of `@handle` + title (P33, E33); fallback burst = swipe when missing (sponsored shorts)
-- [ ] Instagram app: viewer = visible `clips_viewer_view_pager`; identity = pager index (E34)
-- [ ] Identity privacy (P34): handles/titles/IDs in memory only; at most the last identity hash; nothing in DB, files or logs
-- [ ] "Left the viewer" uses the active-window ownership check, never the event's package alone (P27, E31)
-- [ ] Decide the final event batching value (E28). At 0ms the logcat buffer overflowed during a 90s test (E35)
+- [x] `DetectionEngine` (pure Kotlin): viewer open/close plus the settle rule
+- [x] YouTube: identity = hash of `@handle` + title (P33, E33); fallback when missing (sponsored shorts)
+- [x] Late-load protection: 1s grace with re-checks before the fallback (E36)
+- [x] Instagram app: viewer = visible `clips_viewer_view_pager`; identity = pager index (E34)
+- [x] Chrome + Instagram and Chrome + YouTube: count reel ID changes from the url bar; ignore repeats and non-reel URLs in between (P36, E38)
+- [x] Identity privacy (P34): handles/titles/IDs in memory only; at most the last identity hash; nothing in DB, files or logs
+- [x] "Left the viewer" uses the active-window ownership check, never the event's package alone (P27, E31, E40)
+- [x] Final event batching value: 100ms (E37)
 - [ ] Test logs: capture logcat to a file continuously during on-device tests (`adb logcat -s Notch > file` in the background) so the buffer can't drop lines
-- [ ] Investigate a better fallback for missing identity: count a settled burst only if a `reel_recycler` scroll event jumps ≥ ~500px (E35)
-- [ ] JUnit tests for the engine: swipe = +1, burst of scroll events = +1, back-swipe = +1, first reel = +1, snap-back = 0 (only if an identity signal exists), overlay-app window event while in viewer = no close
-- [ ] `DayStore` (SQLite): count per day per surface
-- [ ] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
-- [ ] Heartbeat: `active_day` table, today's date written on connect and on the first event of each day (P23, E27)
-- [ ] Debug log: stop recording which other apps are opened; just "left to another app" (E24)
-- [ ] Debug screen shows today's count per surface (temporary, until the pill exists)
+- [ ] ~~Investigate a stricter ad fallback (E35)~~ Deferred (E43)
+- [x] JUnit tests (16, all passing): first reel, swipe, snap-back, back-swipe, repeated settles, re-entry, late-load counted once, ad fallback, back-swipe from an ad, swiping past an ad fast, app switch, Chrome repeats / non-reel URLs / leaving Chrome, URL parsing, YouTube identity
+- [x] `DayStore` (SQLite): count per day per surface (E42)
+- [x] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
+- [x] Heartbeat: `active_day` table, today's date written on connect and on the first event of each day (P23, E27)
+- [x] Debug log: no longer records which other apps are opened; just "viewer closed: other app in front" (E24)
+- [x] Debug screen shows today's count per surface (temporary, until the pill exists)
+- [ ] On-phone test (below)
 
-**How to test on the phone:** open Shorts and swipe exactly 20 times; the debug screen shows 21 (±1), since the first reel counts. Same in Instagram Reels. Half-swipes: no change if an identity signal was found, otherwise each may count (accepted, P26). With an overlay app's timer showing, counting and viewer state are unaffected. Force-stop and reopen: the counts persist.
+**How to test on the phone** (start from 0 or note the starting counts on the debug screen):
+1. YouTube: open Shorts, swipe exactly 20 times → YouTube +21 (±1, the first short counts). 3 half-swipes that snap back → no change.
+2. Instagram app: open Reels, swipe 20 → Instagram +21 (±1). Go back to the feed and scroll it → no change.
+3. Chrome: `instagram.com/reels`, swipe 10 → Chrome +11. Then `youtube.com/shorts`, swipe 10 → Chrome +11 (±1).
+4. Leave and re-enter Reels → +1 (the reel on screen counts again, E14).
+5. Pull down the notification shade in Reels and close it → no change.
+6. Force-stop Notch from App info, reopen it → the counts are still there.
 
-## M3: Chrome support (primary surface for the owner, P30)
+## M3: Chrome hidden-address-bar fallback (BLOCKED: OQ-26)
 
-- [x] Verify the url bar ID and what text it shows (done in the M1 test: host + path, no scheme)
-- [ ] Listen for url bar content-changed events in Chrome; match `CHROME_REEL_URLS`; the first ID counts, and each new ID counts
-- [ ] Hidden-address-bar fallback (settled swipes) without double counting (DETECTION.md §4)
-- [ ] Chrome counts saved under the Chrome surface in `DayStore`
-- [ ] JUnit tests: URL parsing for every verified pattern; same ID twice = +1; fallback then URL reappears = no double count
+Chrome counting itself moved into M2 (P36).
 
-**How to test on the phone:** in Chrome, open `instagram.com/reels` and swipe 20. Expect 21 (±1): Instagram web fires one url bar change per swipe. Then `youtube.com/shorts`, swipe 20, expect 21 (±a few, approximate). Go to another site: no more counting.
+- [ ] Depends on OQ-26: Chrome sent no scroll events during web reel swipes, so there's no swipe signal to fall back on yet
+
+**How to test on the phone:** defined once OQ-26 is answered.
 
 ## M4: Pill overlay
 

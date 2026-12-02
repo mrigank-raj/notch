@@ -66,11 +66,15 @@ class DebugActivity : Activity() {
     }
 
     private fun render() {
-        status.text = if (NotchAccessibilityService.running) {
+        val service = if (NotchAccessibilityService.running) {
             "Service: RUNNING"
         } else {
             "Service: OFF. Tap 'Accessibility settings' and turn on Notch."
         }
+        // Temporary until the pill exists (M4): today's counts per surface.
+        val counts = DayStore.get(this).counts(java.time.LocalDate.now().toString())
+        val perSurface = Surface.entries.joinToString(" · ") { "${it.key} ${counts[it] ?: 0}" }
+        status.text = "$service\nToday: $perSurface · total ${counts.values.sum()}"
         verboseBtn.text = if (DebugLog.verbose) "Verbose: ON" else "Verbose: OFF"
         log.text = DebugLog.dump().ifEmpty { "(no events yet)" }
     }

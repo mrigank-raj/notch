@@ -4,7 +4,9 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-None right now. New questions get added here as they come up.
+| # | Question | Why it matters | Blocks |
+|---|---|---|---|
+| OQ-26 | `context.md` (L12) says: when Chrome's address bar is hidden, fall back to settled swipe detection. But in every M1 Chrome test, Chrome sent **zero scroll events** while swiping web reels, so there's no swipe signal to fall back on. The address bar also never hid (Instagram and YouTube web, Chrome 158). Options: (a) drop the fallback for v1 and rely on the address bar; (b) keep it as a task and revisit only if the bar is ever seen hiding; (c) another signal you'd like me to investigate. | Decides whether M3 exists. Not a blocker for M2. | M3 |
 
 ## Later (v2)
 

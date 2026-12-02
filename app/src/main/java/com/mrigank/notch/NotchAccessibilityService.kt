@@ -4,89 +4,130 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.time.LocalDate
 
 /**
- * M1: logs only. No counting, no overlay.
- * Logs every event from the target apps, plus window changes from any app (so we can see "leaving").
+ * M2: counts reels in the Instagram app, YouTube app and Chrome, and saves daily totals.
+ * Flow: events → settle (apps) or url bar change (Chrome) → read viewer → DetectionEngine → DayStore.
  */
 class NotchAccessibilityService : AccessibilityService() {
 
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var store: DayStore
+    private val engine = DetectionEngine { surface -> onCount(surface) }
+
+    private var settlePkg: String? = null
+    private var moved = false     // a swipe-source scroll happened since the last observation
+    private var igIndex = -1      // last Instagram pager index (identity, E34)
+    private var lastActiveDate: String? = null
     private var lastSnapshotAt = 0L
 
+    private val settled = Runnable { settlePkg?.let { observeApp(it, moved).also { moved = false } } }
+    private val recheck = Runnable { settlePkg?.let { observeApp(it, false) } }
+
     override fun onServiceConnected() {
-        serviceInfo = serviceInfo.apply {
-            notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS
-        }
+        serviceInfo = serviceInfo.apply { notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS }
+        store = DayStore.get(this)
+        heartbeat()
         running = true
         DebugLog.add("service connected")
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
-        if (pkg == packageName) return
+        heartbeat()
         val type = e.eventType
-        val typeName = AccessibilityEvent.eventTypeToString(type)
 
-        if (pkg !in DetectionConfig.TARGET_PACKAGES) {
-            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                DebugLog.add("$pkg $typeName cls=${e.className}")
+        if (pkg !in DetectionConfig.TARGET_PACKAGES) { // includes Notch itself: opening it leaves the viewer
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in DetectionConfig.IGNORED_PACKAGES) {
+                checkLeft()
             }
             return
         }
         val srcId = e.source?.viewIdResourceName
-        // Chrome's url bar changes are content-changed events: always log them (no text), even with Verbose off.
-        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && !DebugLog.verbose &&
-            srcId != DetectionConfig.CHROME_URL_BAR_ID) return
+        debugLog(e, pkg, srcId)
 
-        val line = StringBuilder("$pkg $typeName id=$srcId cls=${e.className}")
-        if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            line.append(" from=${e.fromIndex} to=${e.toIndex} items=${e.itemCount}")
-            if (Build.VERSION.SDK_INT >= 28) line.append(" dy=${e.scrollDeltaY}")
-        }
-        DebugLog.add(line.toString())
-
-        val snapshotWorthy = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            type == AccessibilityEvent.TYPE_VIEW_SCROLLED
-        if (snapshotWorthy && e.eventTime - lastSnapshotAt >= SNAPSHOT_THROTTLE_MS) {
-            lastSnapshotAt = e.eventTime
-            DebugLog.add("  on screen [$pkg:id/…]: ${viewIdsOnScreen(pkg)}")
-        }
-        if (snapshotWorthy && pkg == DetectionConfig.YOUTUBE) {
-            handler.removeCallbacks(settled)
-            handler.postDelayed(settled, DetectionConfig.SETTLE_MS)
+        when (pkg) {
+            DetectionConfig.CHROME -> {
+                if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                    closeApp("chrome in front")
+                    readUrlBar()?.let(engine::chromeUrl)
+                } else if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && srcId == DetectionConfig.CHROME_URL_BAR_ID) {
+                    e.source?.text?.toString()?.let(engine::chromeUrl)
+                }
+            }
+            else -> { // Instagram / YouTube app
+                if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) engine.leftChrome()
+                if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+                    if (srcId == DetectionConfig.IG_REELS_VIEWER_ID && e.toIndex >= 0) igIndex = e.toIndex
+                    if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId == DetectionConfig.IG_REELS_VIEWER_ID) moved = true
+                }
+                if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                    settlePkg = pkg
+                    handler.removeCallbacks(recheck)
+                    handler.removeCallbacks(settled)
+                    handler.postDelayed(settled, DetectionConfig.SETTLE_MS)
+                }
+            }
         }
     }
 
-    private val handler = Handler(Looper.getMainLooper())
-    private val settled = Runnable { DebugLog.add("  settled youtube: ${ytIdentityState()}") }
-
-    /** Hash of the last short's identity. Memory only; the handle/title text is never kept or logged (P34). */
-    private var lastYtIdentity: Int? = null
-    private var ytChanges = 0
-
-    private fun ytIdentityState(): String {
-        val root = rootInActiveWindow ?: return "no active window"
-        val viewer = DetectionConfig.YT_SHORTS_VIEWER_IDS
-            .firstNotNullOfOrNull { root.findAccessibilityNodeInfosByViewId(it).firstOrNull() }
-        if (viewer == null) {
-            lastYtIdentity = null
-            return "viewer NOT on screen"
+    /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
+    private fun observeApp(pkg: String, moved: Boolean) {
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != pkg) return // another window is active (e.g. shade): can't tell, change nothing
+        val (surface, identity) = when (pkg) {
+            DetectionConfig.YOUTUBE -> DetectionConfig.YT_SHORTS_VIEWER_IDS
+                .firstNotNullOfOrNull { id -> root.findAccessibilityNodeInfosByViewId(id).firstOrNull { it.isVisibleToUser } }
+                ?.let { Surface.YOUTUBE to ytIdentityFrom(visibleDescriptions(it)) } ?: (null to null)
+            DetectionConfig.INSTAGRAM ->
+                if (root.findAccessibilityNodeInfosByViewId(DetectionConfig.IG_REELS_VIEWER_ID).any { it.isVisibleToUser }) {
+                    Surface.INSTAGRAM to igIndex.takeIf { it >= 0 }
+                } else null to null
+            else -> return
         }
-        // Missing = e.g. a sponsored short (no @handle). Clear the last identity so a back-swipe after it still counts.
-        val id = ytIdentity(viewer) ?: run {
-            lastYtIdentity = null
-            return "viewer on screen, identity MISSING (fallback: burst = swipe)"
+        val wasOpen = engine.openApp
+        if (engine.observe(surface, identity, moved, SystemClock.uptimeMillis())) {
+            handler.postDelayed(recheck, DetectionConfig.MISSING_IDENTITY_RECHECK_MS)
         }
-        val changed = id != lastYtIdentity
-        lastYtIdentity = id
-        if (changed) ytChanges++
-        return "viewer on screen, identity " + if (changed) "CHANGED (#$ytChanges)" else "same"
+        if (wasOpen != null && surface == null) DebugLog.add("viewer closed (${wasOpen.key})")
     }
 
-    /** "@handle" + title from visible viewer descriptions, hashed (P33, P34). Null if no handle is visible. */
-    private fun ytIdentity(viewer: AccessibilityNodeInfo): Int? {
+    /** A non-target window event: close only if the active window really belongs to another app (P27, E31). */
+    private fun checkLeft() {
+        val owner = rootInActiveWindow?.packageName?.toString()
+        if (owner in DetectionConfig.TARGET_PACKAGES) return // overlay apps etc.: the viewer app is still in front
+        closeApp("other app in front")
+        engine.leftChrome()
+    }
+
+    private fun closeApp(why: String) {
+        val wasOpen = engine.openApp ?: return
+        handler.removeCallbacks(settled); handler.removeCallbacks(recheck)
+        engine.observe(null, null, false, SystemClock.uptimeMillis())
+        DebugLog.add("viewer closed (${wasOpen.key}): $why")
+    }
+
+    private fun onCount(surface: Surface) {
+        val today = LocalDate.now().toString()
+        store.increment(today, surface)
+        DebugLog.add("COUNT +1 ${surface.key} (today: ${store.counts(today).values.sum()})")
+    }
+
+    /** Service heartbeat: today's date once per day (P23, E27). */
+    private fun heartbeat() {
+        val today = LocalDate.now().toString()
+        if (today != lastActiveDate) { store.markActive(today); lastActiveDate = today }
+    }
+
+    private fun readUrlBar(): String? = rootInActiveWindow
+        ?.findAccessibilityNodeInfosByViewId(DetectionConfig.CHROME_URL_BAR_ID)?.firstOrNull()?.text?.toString()
+
+    /** Visible content descriptions inside the viewer, in tree order. Used in memory only (P34). */
+    private fun visibleDescriptions(viewer: AccessibilityNodeInfo): List<String> {
         val descs = mutableListOf<String>()
         val stack = ArrayDeque<AccessibilityNodeInfo>().apply { addLast(viewer) }
         var visited = 0
@@ -95,10 +136,25 @@ class NotchAccessibilityService : AccessibilityService() {
             n.contentDescription?.toString()?.takeIf { n.isVisibleToUser && it.isNotBlank() }?.let(descs::add)
             for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let(stack::addLast)
         }
-        val handle = descs.firstOrNull { it.startsWith(DetectionConfig.YT_HANDLE_PREFIX) } ?: return null
-        val title = descs.zipWithNext().firstOrNull { it.first.startsWith(DetectionConfig.YT_TITLE_FOLLOWS_PREFIX) }
-            ?.second.orEmpty()
-        return "$handle\n$title".hashCode()
+        return descs
+    }
+
+    /** Debug log for target apps: package, event type, view ID, class. Never on-screen text (E24, P34). */
+    private fun debugLog(e: AccessibilityEvent, pkg: String, srcId: String?) {
+        val type = e.eventType
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && !DebugLog.verbose &&
+            srcId != DetectionConfig.CHROME_URL_BAR_ID) return
+        val line = StringBuilder("$pkg ${AccessibilityEvent.eventTypeToString(type)} id=$srcId cls=${e.className}")
+        if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            line.append(" from=${e.fromIndex} to=${e.toIndex} items=${e.itemCount}")
+            if (Build.VERSION.SDK_INT >= 28) line.append(" dy=${e.scrollDeltaY}")
+        }
+        DebugLog.add(line.toString())
+        val snapshotWorthy = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        if (snapshotWorthy && e.eventTime - lastSnapshotAt >= SNAPSHOT_THROTTLE_MS) {
+            lastSnapshotAt = e.eventTime
+            DebugLog.add("  on screen [$pkg:id/…]: ${viewIdsOnScreen(pkg)}")
+        }
     }
 
     /** All distinct view IDs in the active window, in screen-tree order. Own-package prefix stripped. */
@@ -118,7 +174,7 @@ class NotchAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        handler.removeCallbacks(settled)
+        handler.removeCallbacksAndMessages(null)
         running = false
         DebugLog.add("service destroyed")
         super.onDestroy()

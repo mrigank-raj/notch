@@ -1,0 +1,75 @@
+package com.mrigank.notch
+
+/** Where a reel was watched. [key] is what DayStore writes. */
+enum class Surface(val key: String) { INSTAGRAM("instagram"), YOUTUBE("youtube"), CHROME("chrome") }
+
+/**
+ * Decides when a reel counts. Pure Kotlin (no Android), so it is unit-tested on the PC.
+ * Identities are hashes kept in memory only; at most the last one is held (P34).
+ */
+class DetectionEngine(
+    private val missingGraceMs: Long = DetectionConfig.MISSING_IDENTITY_GRACE_MS,
+    private val onCount: (Surface) -> Unit,
+) {
+    /** App viewer (Instagram/YouTube) currently open, or null. */
+    var openApp: Surface? = null
+        private set
+    private var lastIdentity: Int? = null
+    private var missingSince: Long? = null
+    private var lastChromeId: Int? = null
+
+    /**
+     * App viewer state after things settled.
+     * @param surface null = no viewer on screen (closes it).
+     * @param identity null = viewer open but identity missing (e.g. a sponsored short, or still loading).
+     * @param moved a scroll burst happened since the last observation.
+     * @return true if the caller should observe again shortly: identity is missing and may still be loading (E36).
+     */
+    fun observe(surface: Surface?, identity: Int?, moved: Boolean, nowMs: Long): Boolean {
+        if (surface == null) {
+            openApp = null; lastIdentity = null; missingSince = null
+            return false
+        }
+        val opened = surface != openApp
+        if (opened) { openApp = surface; lastIdentity = null; missingSince = null }
+
+        // A new swipe while a no-identity reel was pending proves that reel was real (e.g. swiped past an ad fast).
+        if (missingSince != null && moved) { missingSince = null; lastIdentity = null; onCount(surface) }
+
+        if (identity == null) {
+            if (!opened && !moved && missingSince == null) return false // e.g. a window event, nothing new
+            val since = missingSince ?: nowMs.also { missingSince = it }
+            if (nowMs - since < missingGraceMs) return true            // maybe still loading: re-check
+            missingSince = null; lastIdentity = null                   // genuinely no identity: fallback (P26, E33)
+            onCount(surface)
+            return false
+        }
+        missingSince = null
+        if (opened || identity != lastIdentity) {                       // first reel counts (P1); any change counts (L10)
+            lastIdentity = identity
+            onCount(surface)
+        }
+        return false
+    }
+
+    /** Chrome url bar text changed. Counts when the reel ID differs from the last one this Chrome visit (E38). */
+    fun chromeUrl(url: String) {
+        val id = chromeReelId(url)?.hashCode() ?: return  // not a reel URL (or loading): change nothing
+        if (id != lastChromeId) { lastChromeId = id; onCount(Surface.CHROME) }
+    }
+
+    /** Chrome left the foreground: the next reel seen in Chrome counts again. */
+    fun leftChrome() { lastChromeId = null }
+}
+
+/** Reel/short ID from Chrome's url bar text, or null if it isn't a reel URL. */
+fun chromeReelId(url: String): String? =
+    DetectionConfig.CHROME_REEL_URLS.firstNotNullOfOrNull { it.find(url.trim())?.groupValues?.get(1) }
+
+/** YouTube identity from visible viewer descriptions: hash of "@handle" + title (P33). Null if no handle. */
+fun ytIdentityFrom(descs: List<String>): Int? {
+    val handle = descs.firstOrNull { it.startsWith(DetectionConfig.YT_HANDLE_PREFIX) } ?: return null
+    val title = descs.zipWithNext().firstOrNull { it.first.startsWith(DetectionConfig.YT_TITLE_FOLLOWS_PREFIX) }
+        ?.second.orEmpty()
+    return "$handle\n$title".hashCode()
+}

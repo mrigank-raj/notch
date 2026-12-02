@@ -11,11 +11,15 @@ object DetectionConfig {
     const val CHROME = "com.android.chrome"
     val TARGET_PACKAGES = setOf(INSTAGRAM, YOUTUBE, CHROME)
 
-    /** 0 during discovery so every scroll event arrives (E28). Final value decided in M2. */
-    const val EVENT_NOTIFICATION_TIMEOUT_MS = 0L
+    /** Event batching (E37). 0 overflowed logcat in M1; 100 still delivered every swipe and url bar change. */
+    const val EVENT_NOTIFICATION_TIMEOUT_MS = 100L
 
     /** Quiet time after the last scroll event before a swipe counts as settled (context.md "about 300ms"). */
     const val SETTLE_MS = 300L
+
+    /** Identity missing after a swipe: re-check every RECHECK for up to GRACE before using the fallback (E36). */
+    const val MISSING_IDENTITY_GRACE_MS = 1000L
+    const val MISSING_IDENTITY_RECHECK_MS = 250L
 
     // --- YouTube app. Verified 2026-12-02 on NP1, YouTube 21.47.483 ---
     /** Present only while the Shorts viewer is on screen. reel_recycler first: it holds the overlay text. */
@@ -48,9 +52,9 @@ object DetectionConfig {
     /** Count only when the captured ID differs from the last one: page load fires several url bar changes. */
     val CHROME_REEL_URLS = listOf(
         // Verified NP1 / Chrome 158: "instagram.com/reels/<id>", one url_bar change per swipe (5/5). /reel/ (singular): UNVERIFIED.
-        Regex("""^(?:www\.)?instagram\.com/reels?/([A-Za-z0-9_-]+)"""),
+        Regex("""^(?:https?://)?(?:www\.)?instagram\.com/reels?/([A-Za-z0-9_-]+)"""),
         // Verified NP1 / Chrome 158: "m.youtube.com/shorts/<id>", one url_bar change per swipe (5/5), 3 extra on load.
-        Regex("""^(?:m\.|www\.)?youtube\.com/shorts/([A-Za-z0-9_-]+)"""),
+        Regex("""^(?:https?://)?(?:m\.|www\.)?youtube\.com/shorts/([A-Za-z0-9_-]+)"""),
     )
 
     /** Never treated as "left the viewer". Seen firing window events over the viewer on NP1. */

@@ -30,7 +30,7 @@ Everything runs in **one process**, so components talk through plain Kotlin call
 | **NotchAccessibilityService** | Receives events from all apps. Filters by package in code, hands events to the engine, and owns the overlay window. | `AccessibilityService`, `AccessibilityEvent`, `AccessibilityNodeInfo`, `rootInActiveWindow`, `WindowManager` | M1 |
 | **DebugLog** | In-memory ring buffer (last 1000 lines), also mirrored to Logcat with tag `Notch`. | `android.util.Log` | M1 |
 | **DebugActivity** | Shows the service status and the event log, with Copy and Clear. | `Activity`, `ClipboardManager`, `Settings.ACTION_ACCESSIBILITY_SETTINGS` | M1 |
-| **DetectionEngine** | State machine: current surface, in-viewer yes/no, last reel identity, settle timer. Pure Kotlin, so it can be unit-tested on the PC. | `Handler`, for the 300ms settle (injected, so tests can fake time) | M2 |
+| **DetectionEngine** | Decides when a reel counts: open app viewer, last identity hash, missing-identity grace, last Chrome ID. Pure Kotlin, unit-tested on the PC; time is passed in. The settle timer lives in the service. | none | M2 |
 | **Counter** | Applies +1 to today and the surface, handles the midnight rollover, and notifies the pill. | none | M2 |
 | **DayStore** | One table: `day (date TEXT, surface TEXT, count INT, seconds INT, PRIMARY KEY(date, surface))`. | `SQLiteOpenHelper` (platform) | M2 |
 | **PillOverlay** | Draws, colours, shows and hides the pill. Expands it for the nudge. | `WindowManager.addView` with `TYPE_ACCESSIBILITY_OVERLAY`, `Vibrator` | M4, M5 |
@@ -38,7 +38,7 @@ Everything runs in **one process**, so components talk through plain Kotlin call
 | **LimitActivity** | Lower the limit instantly; raise it after a 30s wait plus a typed phrase. | `Activity`, `EditText`, `Handler` | M5 |
 | **SessionTimer** | Accumulates viewer time. Pauses on screen off or after 2 minutes idle. | `BroadcastReceiver` for `ACTION_SCREEN_OFF`/`ON`, registered inside the service | M6 |
 | **StatsActivity** | Today, trend bar chart, time, projections. | `Activity`, a custom `View` with `Canvas` for bars | M6 |
-| **Chrome support** | Reads the url bar node text, matches URL patterns, falls back to settled swipes. | `AccessibilityNodeInfo.findAccessibilityNodeInfosByViewId` | M3 |
+| **Chrome support** | Reads the url bar node text, matches URL patterns, falls back to settled swipes. | `AccessibilityNodeInfo.findAccessibilityNodeInfosByViewId` | M2 (fallback: M3, OQ-26) |
 | **BrokenDetectionWatch** | Tracks scroll events vs counts per app window (DETECTION.md §7b). | `NotificationManager`, `NotificationChannel`, `POST_NOTIFICATIONS` (Android 13+) | M7 |
 | **OnboardingActivity** | The 6 steps. | `Settings.ACTION_APPLICATION_DETAILS_SETTINGS`, `ACTION_ACCESSIBILITY_SETTINGS`, `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | M8 |
 

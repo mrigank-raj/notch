@@ -35,4 +35,7 @@ kotlin {
     }
 }
 
-// No dependencies on purpose: see docs/ARCHITECTURE.md "Libraries".
+// No app dependencies on purpose: see docs/ARCHITECTURE.md "Libraries". JUnit is test-only, not in the APK.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

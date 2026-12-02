@@ -46,6 +46,7 @@ when the timer fires (no scroll event for 300ms):
     # half-swipe that snaps back → id == lastReelId → no count
 ```
 
+- **Identity missing after a swipe (E36):** re-check every 250ms for up to 1s before using the fallback, so a late-loading short counts once. A new swipe during that time counts the pending reel too.
 - **Viewer opens:** `lastReelId` is set to the reel on screen and that reel **counts +1** (P1).
 - **Viewer closes:** `lastReelId` is reset. Re-entering the viewer is a fresh open, so the reel on screen counts again (E14).
 - SETTLE_MS is a config value and may need tuning per surface after on-device testing.
@@ -59,7 +60,8 @@ when the timer fires (no scroll event for 300ms):
   - `instagram.com/reels/<id>`: **VERIFIED** NP1 / Chrome 158
   - `instagram.com/reel/<id>` (singular, used for single-reel links; in scope per E13)
   - `m.youtube.com/shorts/<id>`: **VERIFIED** NP1 / Chrome 158, one url bar change per swipe (5/5), plus 3 during page load (repeated IDs ignored). `youtube.com/shorts/<id>` without `m.`: UNVERIFIED
-- **Rule:** URL matches a pattern → the viewer is open, and reel identity = the captured `<id>`. The first matched `<id>` adds 1 (P1), and each new `<id>` adds 1.
+- **Rule (E38):** a matched `<id>` that differs from the last ID in this Chrome visit adds 1 (the first one too, P1). Non-reel URLs in between change nothing. The last ID resets when Chrome leaves the foreground.
+- **Fallback reality check:** Chrome sent zero `TYPE_VIEW_SCROLLED` events during web reel swipes in every M1 test, so the settled-swipe fallback below has no signal (OQ-26).
 - **Address bar hidden while scrolling:** if the url bar node is missing or unreadable, **and** the last known URL matched a pattern, use the settled-swipe fallback (§3, option 3) on Chrome's scroll events. When the URL is readable again, adopt its ID as `lastReelId` **without** counting, so the fallback and the URL don't double-count the same reel.
 - Chrome is accepted as approximate.
 
@@ -110,7 +112,8 @@ when the timer fires (no scroll event for 300ms):
 | Ignored packages | `com.android.systemui`, `com.google.android.inputmethod.latin` | seen on NP1 |
 | SETTLE_MS | 300 | from context.md, tune |
 | IDLE_PAUSE_MS | 120000 | from context.md |
-| Event notificationTimeout | 0 (discovery) | E28; final value in M2 |
+| Event notificationTimeout | 100 | E37 |
+| MISSING_IDENTITY_GRACE_MS / RECHECK_MS | 1000 / 250 | E36 |
 | Yellow threshold | 0.75 of the limit | from context.md |
 | BROKEN_MIN_DURATION_MS | 300000 (5 min) | P5 |
 | BROKEN_MIN_SWIPES | 20 | P9 |
