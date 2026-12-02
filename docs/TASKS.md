@@ -23,18 +23,20 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] adb test run #1 (2026-12-02): YouTube app viewer IDs and Chrome + Instagram verified; findings in `DetectionConfig`
 - [x] Approved `DetectionConfig` changes applied, with device and app version on each (P28)
 - [x] Discovery tweak (P26, E28): event batching 0ms; settled snapshot logs viewer-only text; Chrome url bar changes always logged
-- [ ] Rerun: Instagram app (waiting for the app to be installed and YourHour turned off)
-- [ ] Rerun: Chrome + YouTube
+- [x] Rerun: Instagram app (verified: visible pager + index, E34)
+- [x] Rerun: Chrome + YouTube (verified: one url bar change per swipe)
+- [x] YouTube reel identity found: `@handle` + title (P33); sponsored shorts fall back (E33)
+- [x] Viewer-text logging replaced by identity-change logging with no text (P34, E32)
 - [ ] Human half-swipe test on Shorts (owner swipes, I log)
-- [ ] Pick the YouTube reel-identity signal from the discovery logs, or apply the P26 fallback
 
 **How to test on the phone:** run by me over adb (see the testing rules), then the 2-minute human half-swipe test.
 
 ## M2: Counting for the YouTube and Instagram apps, saved daily
 
 - [ ] `DetectionEngine`: viewer open/close (viewer IDs) plus the settle rule
-- [ ] YouTube: reel identity if M1 found one; otherwise one settled burst on `reel_player_underlay` = one swipe, accepting the half-swipe overcount (P26)
-- [ ] Instagram app: viewer IDs and identity from the rerun
+- [ ] YouTube: identity = hash of `@handle` + title (P33, E33); fallback burst = swipe when missing (sponsored shorts)
+- [ ] Instagram app: viewer = visible `clips_viewer_view_pager`; identity = pager index (E34)
+- [ ] Identity privacy (P34): handles/titles/IDs in memory only; at most the last identity hash; nothing in DB, files or logs
 - [ ] "Left the viewer" uses the active-window ownership check, never the event's package alone (P27, E31)
 - [ ] Decide the final event batching value (E28)
 - [ ] JUnit tests for the engine: swipe = +1, burst of scroll events = +1, back-swipe = +1, first reel = +1, snap-back = 0 (only if an identity signal exists), overlay-app window event while in viewer = no close
@@ -117,7 +119,7 @@ Run this for every APK that leaves your phone, whatever the milestone.
   - "counts … in Instagram, YouTube and Chrome": are all three surfaces built? (Chrome arrives in M3)
   - "shows your count at the top of the screen": is the pill built? (M4)
   - "does not read your messages": does the code read text only where E24 allows?
-  - "collect personal data": does the debug log record which apps are opened (removed in M2), or any viewer text (E28 discovery logging, which must be removed)?
+  - "collect personal data": does the debug log record which apps are opened (removed in M2)? Are channel handles, titles and reel IDs kept **only in memory** (at most the last identity or its hash), and never in the database, files, logcat or the debug log? Only counts and times stored (P34).
   - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest; `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
-- [ ] E28 discovery code (`viewerText` in the service) is removed, and event batching is set to its final value.
+- [ ] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.

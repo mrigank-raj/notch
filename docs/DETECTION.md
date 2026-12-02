@@ -18,7 +18,7 @@
 
 | Surface | Signal | Status |
 |---|---|---|
-| Instagram | One or more view IDs present only in the Reels viewer, found with `findAccessibilityNodeInfosByViewId` on `rootInActiveWindow` | **UNVERIFIED**: IDs unknown, to be found in M1 |
+| Instagram | `clips_viewer_view_pager`, **only when `isVisibleToUser`**: it stays in the tree, hidden, on the feed. Never `clips_tab` (bottom-bar button) | **VERIFIED** NP1 / Instagram 457.0.0.55.73 |
 | Instagram | Window class name on `TYPE_WINDOW_STATE_CHANGED` | **UNVERIFIED**: may not change between feed and Reels (single-activity apps often don't) |
 | YouTube | `reel_recycler`, `reel_watch_player`: present in every Shorts snapshot, gone after back to Home. Not `reel_time_bar` (also on Home) | **VERIFIED** NP1 / YouTube 21.47.483 |
 
@@ -29,8 +29,9 @@ Rule: the viewer counts as "open" if **any** configured viewer ID for that packa
 We will pick a signal after looking at M1 logs. Candidates, from most to least preferred:
 
 1. **Pager index:** **ruled out for YouTube** (NP1 / 21.47.483): from/to/itemCount are always -1.
-2. **Per-reel content:** a node inside the viewer whose text or description differs per reel. Under discovery (E28). The uiautomator dump showed no title/channel text, and the time bar description lives outside the viewer and is sometimes missing.
-3. **Fallback (approved, P26):** each settled scroll burst on `reel_player_underlay` = one swipe. Half-swipes that snap back may count, and that overcount is accepted.
+2. **Per-reel content (chosen for YouTube, P33):** visible descriptions inside the viewer: the `@handle` node plus the title (the description after "Subscribe to …"; English only, P35). Hashed and kept in memory only (P34). Missing on sponsored shorts → fallback below (E33). **Verified** NP1 / YouTube 21.47.483.
+   - **Instagram app:** the pager index of `clips_viewer_view_pager` (+1 per swipe, 5/5). **Verified** NP1 / Instagram 457.0.0.55.73.
+3. **Fallback (P26), only when identity is missing:** each settled scroll burst on `reel_player_underlay` = one swipe. Half-swipes that snap back may count; that overcount is accepted.
 
 ### Settle / debounce rule (all surfaces)
 
@@ -57,7 +58,7 @@ when the timer fires (no scroll event for 300ms):
 - **URL patterns** (all **UNVERIFIED**, regexes in config):
   - `instagram.com/reels/<id>`: **VERIFIED** NP1 / Chrome 158
   - `instagram.com/reel/<id>` (singular, used for single-reel links; in scope per E13)
-  - `m.youtube.com/shorts/<id>`: url bar text seen on NP1 / Chrome 158; per-swipe events **UNVERIFIED** (rerun pending). `youtube.com/shorts/<id>` without `m.`: UNVERIFIED
+  - `m.youtube.com/shorts/<id>`: **VERIFIED** NP1 / Chrome 158, one url bar change per swipe (5/5), plus 3 during page load (repeated IDs ignored). `youtube.com/shorts/<id>` without `m.`: UNVERIFIED
 - **Rule:** URL matches a pattern → the viewer is open, and reel identity = the captured `<id>`. The first matched `<id>` adds 1 (P1), and each new `<id>` adds 1.
 - **Address bar hidden while scrolling:** if the url bar node is missing or unreadable, **and** the last known URL matched a pattern, use the settled-swipe fallback (§3, option 3) on Chrome's scroll events. When the URL is readable again, adopt its ID as `lastReelId` **without** counting, so the fallback and the URL don't double-count the same reel.
 - Chrome is accepted as approximate.
@@ -100,10 +101,10 @@ when the timer fires (no scroll event for 300ms):
 | Instagram package | `com.instagram.android` | from context.md |
 | YouTube package | `com.google.android.youtube` | from context.md |
 | Chrome package | `com.android.chrome` | from context.md |
-| Instagram Reels viewer IDs | TBD | **UNVERIFIED** (rerun pending) |
+| Instagram Reels viewer ID | `clips_viewer_view_pager` (visible only) | VERIFIED NP1 / IG 457.0.0.55.73 |
 | YouTube Shorts viewer IDs | `reel_recycler`, `reel_watch_player` | VERIFIED NP1 / YT 21.47.483 |
 | YouTube swipe source | `reel_player_underlay` | VERIFIED NP1 / YT 21.47.483 |
-| Reel identity signal per app | YT: discovery (E28), fallback P26. IG: TBD | partly UNVERIFIED |
+| Reel identity signal per app | YT: `@handle` + title hash, fallback P26. IG: pager index | VERIFIED NP1 |
 | Chrome url bar ID | `com.android.chrome:id/url_bar` | VERIFIED NP1 / Chrome 158 |
 | Chrome URL regexes | see §4 | IG VERIFIED; YT partly |
 | Ignored packages | `com.android.systemui`, `com.google.android.inputmethod.latin` | seen on NP1 |
@@ -116,4 +117,4 @@ when the timer fires (no scroll event for 300ms):
 
 ## 9. Text privacy rule (E24)
 
-Text is read **only** from Reels/Shorts viewer nodes (if needed for reel identity) and Chrome's url bar while Chrome is in front. Text is never logged or stored. Only reel IDs are kept, and only in memory. Any new detection signal that needs text from somewhere else must go back to the owner first, because it would break the accessibility description (P20).
+Text is read **only** from Reels/Shorts viewer nodes (if needed for reel identity) and Chrome's url bar while Chrome is in front. Text is never logged or stored. Handles, titles and reel IDs are used only in memory to detect a change; at most the last identity (or its hash) is kept (P34). Only counts and times are stored. Any new detection signal that needs text from somewhere else must go back to the owner first, because it would break the accessibility description (P20).

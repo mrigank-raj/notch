@@ -53,39 +53,52 @@ class NotchAccessibilityService : AccessibilityService() {
             lastSnapshotAt = e.eventTime
             DebugLog.add("  on screen [$pkg:id/…]: ${viewIdsOnScreen(pkg)}")
         }
-        if (snapshotWorthy && pkg in DetectionConfig.VIEWER_IDS) {
-            settledPkg = pkg
+        if (snapshotWorthy && pkg == DetectionConfig.YOUTUBE) {
             handler.removeCallbacks(settled)
             handler.postDelayed(settled, DetectionConfig.SETTLE_MS)
         }
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var settledPkg: String? = null
-    private val settled = Runnable { settledPkg?.let { DebugLog.add("  settled $it: ${viewerText(it)}") } }
+    private val settled = Runnable { DebugLog.add("  settled youtube: ${ytIdentityState()}") }
 
-    /**
-     * DISCOVERY ONLY (E28): visible text/descriptions from nodes inside the Reels/Shorts viewer, to find a
-     * per-reel identity. Allowed under E24 (viewer nodes only). Must be removed before any shared build.
-     */
-    private fun viewerText(pkg: String): String {
-        val ids = DetectionConfig.VIEWER_IDS[pkg] ?: return "no viewer IDs configured"
+    /** Hash of the last short's identity. Memory only; the handle/title text is never kept or logged (P34). */
+    private var lastYtIdentity: Int? = null
+    private var ytChanges = 0
+
+    private fun ytIdentityState(): String {
         val root = rootInActiveWindow ?: return "no active window"
-        val viewer = ids.firstNotNullOfOrNull { root.findAccessibilityNodeInfosByViewId(it).firstOrNull() }
-            ?: return "viewer NOT on screen"
-        val parts = mutableListOf<String>()
+        val viewer = DetectionConfig.YT_SHORTS_VIEWER_IDS
+            .firstNotNullOfOrNull { root.findAccessibilityNodeInfosByViewId(it).firstOrNull() }
+        if (viewer == null) {
+            lastYtIdentity = null
+            return "viewer NOT on screen"
+        }
+        // Missing = e.g. a sponsored short (no @handle). Clear the last identity so a back-swipe after it still counts.
+        val id = ytIdentity(viewer) ?: run {
+            lastYtIdentity = null
+            return "viewer on screen, identity MISSING (fallback: burst = swipe)"
+        }
+        val changed = id != lastYtIdentity
+        lastYtIdentity = id
+        if (changed) ytChanges++
+        return "viewer on screen, identity " + if (changed) "CHANGED (#$ytChanges)" else "same"
+    }
+
+    /** "@handle" + title from visible viewer descriptions, hashed (P33, P34). Null if no handle is visible. */
+    private fun ytIdentity(viewer: AccessibilityNodeInfo): Int? {
+        val descs = mutableListOf<String>()
         val stack = ArrayDeque<AccessibilityNodeInfo>().apply { addLast(viewer) }
         var visited = 0
         while (stack.isNotEmpty() && visited++ < MAX_NODES) {
             val n = stack.removeLast()
-            val t = n.text?.toString().orEmpty()
-            val d = n.contentDescription?.toString().orEmpty()
-            if (n.isVisibleToUser && (t.isNotBlank() || d.isNotBlank())) {
-                parts += "${n.viewIdResourceName?.substringAfter(":id/") ?: "-"}{t=${t.take(60)} d=${d.take(60)}}"
-            }
+            n.contentDescription?.toString()?.takeIf { n.isVisibleToUser && it.isNotBlank() }?.let(descs::add)
             for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let(stack::addLast)
         }
-        return "viewer on screen, text: " + parts.joinToString(" | ").ifEmpty { "(none)" }
+        val handle = descs.firstOrNull { it.startsWith(DetectionConfig.YT_HANDLE_PREFIX) } ?: return null
+        val title = descs.zipWithNext().firstOrNull { it.first.startsWith(DetectionConfig.YT_TITLE_FOLLOWS_PREFIX) }
+            ?.second.orEmpty()
+        return "$handle\n$title".hashCode()
     }
 
     /** All distinct view IDs in the active window, in screen-tree order. Own-package prefix stripped. */

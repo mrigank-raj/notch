@@ -25,20 +25,31 @@ object DetectionConfig {
     )
     /** Source of TYPE_VIEW_SCROLLED per swipe. from/to/itemCount are always -1, so indexes are unusable. */
     const val YT_SWIPE_SOURCE_ID = "$YOUTUBE:id/reel_player_underlay"
-    // YT per-short identity: NOT FOUND yet (E28 discovery). Fallback per P26: one settled burst = one swipe.
+    /**
+     * YT per-short identity (P33): visible descriptions inside the viewer. The handle node's description is
+     * exactly "@handle". Identity = handle + title; only a hash is kept, in memory (P34).
+     * If the handle is missing, fall back to one settled burst on YT_SWIPE_SOURCE_ID = one swipe (P26).
+     */
+    const val YT_HANDLE_PREFIX = "@"
+    /** The title is the description right after "Subscribe to @handle.". English UI only (P35, OQ-25). */
+    const val YT_TITLE_FOLLOWS_PREFIX = "Subscribe to "
 
-    // --- Instagram app: UNVERIFIED, not yet tested (app was not installed) ---
-
-    /** Viewer IDs per package. Used to scope viewer-only text discovery (E28). */
-    val VIEWER_IDS: Map<String, List<String>> = mapOf(YOUTUBE to YT_SHORTS_VIEWER_IDS)
+    // --- Instagram app. Verified 2026-12-02 on NP1, Instagram 457.0.0.55.73 ---
+    /**
+     * Reels viewer pager. Instagram keeps it in the tree (hidden) after leaving Reels, so the viewer is open
+     * only while this node isVisibleToUser. Identity = its TYPE_VIEW_SCROLLED from/to index (+1 per swipe, 5/5).
+     * Never use "$INSTAGRAM:id/clips_tab": that is the bottom-bar button, visible on every tab.
+     */
+    const val IG_REELS_VIEWER_ID = "$INSTAGRAM:id/clips_viewer_view_pager"
 
     // --- Chrome. Verified 2026-12-02 on NP1, Chrome 158.0.8127.42 ---
     /** Shows host + path, no scheme, e.g. "instagram.com/reels/<id>". Changes arrive as TYPE_WINDOW_CONTENT_CHANGED. */
     const val CHROME_URL_BAR_ID = "$CHROME:id/url_bar"
+    /** Count only when the captured ID differs from the last one: page load fires several url bar changes. */
     val CHROME_REEL_URLS = listOf(
-        // Verified NP1 / Chrome 158: "instagram.com/reels/<id>", one url_bar change per swipe. /reel/ (singular): UNVERIFIED.
+        // Verified NP1 / Chrome 158: "instagram.com/reels/<id>", one url_bar change per swipe (5/5). /reel/ (singular): UNVERIFIED.
         Regex("""^(?:www\.)?instagram\.com/reels?/([A-Za-z0-9_-]+)"""),
-        // Url bar text "m.youtube.com/shorts/<id>" seen on NP1 / Chrome 158; per-swipe events UNVERIFIED.
+        // Verified NP1 / Chrome 158: "m.youtube.com/shorts/<id>", one url_bar change per swipe (5/5), 3 extra on load.
         Regex("""^(?:m\.|www\.)?youtube\.com/shorts/([A-Za-z0-9_-]+)"""),
     )
 
