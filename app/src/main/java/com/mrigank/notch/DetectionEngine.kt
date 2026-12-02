@@ -16,36 +16,43 @@ class DetectionEngine(
         private set
     private var lastIdentity: Int? = null
     private var missingSince: Long? = null
+    private var fallbackCounted = false // the current reel was counted by the fallback (identity was missing)
     private var lastChromeId: Int? = null
 
     /**
      * App viewer state after things settled.
      * @param surface null = no viewer on screen (closes it).
      * @param identity null = viewer open but identity missing (e.g. a sponsored short, or still loading).
-     * @param moved a scroll burst happened since the last observation.
+     * @param pageJump a real page jump (≥ PAGE_JUMP_MIN_SCREEN_FRACTION of screen height) happened since the last
+     *   observation (P42). Only used while identity is missing; identity changes are trusted on their own.
      * @return true if the caller should observe again shortly: identity is missing and may still be loading (E36).
      */
-    fun observe(surface: Surface?, identity: Int?, moved: Boolean, nowMs: Long): Boolean {
+    fun observe(surface: Surface?, identity: Int?, pageJump: Boolean, nowMs: Long): Boolean {
         if (surface == null) {
-            openApp = null; lastIdentity = null; missingSince = null
+            openApp = null; lastIdentity = null; missingSince = null; fallbackCounted = false
             return false
         }
         val opened = surface != openApp
-        if (opened) { openApp = surface; lastIdentity = null; missingSince = null }
+        if (opened) { openApp = surface; lastIdentity = null; missingSince = null; fallbackCounted = false }
 
-        // A new swipe while a no-identity reel was pending proves that reel was real (e.g. swiped past an ad fast).
-        if (missingSince != null && moved) { missingSince = null; lastIdentity = null; onCount(surface) }
+        // A page jump while a no-identity reel was pending proves that reel was real (e.g. swiped past an ad fast).
+        if (missingSince != null && pageJump) { missingSince = null; lastIdentity = null; fallbackCounted = false; onCount(surface) }
 
         if (identity == null) {
-            if (!opened && !moved && missingSince == null) return false // e.g. a window event, nothing new
+            if (!opened && !pageJump && missingSince == null) return false // small touch / window event: nothing new
             val since = missingSince ?: nowMs.also { missingSince = it }
-            if (nowMs - since < missingGraceMs) return true            // maybe still loading: re-check
-            missingSince = null; lastIdentity = null                   // genuinely no identity: fallback (P26, E33)
+            if (nowMs - since < missingGraceMs) return true               // maybe still loading: re-check
+            missingSince = null; lastIdentity = null                      // genuinely no identity: fallback (P26, E33)
+            fallbackCounted = true
             onCount(surface)
             return false
         }
         missingSince = null
-        if (opened || identity != lastIdentity) {                       // first reel counts (P1); any change counts (L10)
+        if (fallbackCounted && !pageJump) {                                // late identity of the reel the fallback
+            fallbackCounted = false; lastIdentity = identity; return false // already counted: adopt, don't recount (E48)
+        }
+        fallbackCounted = false
+        if (opened || identity != lastIdentity) {                          // first reel counts (P1); any change counts (L10)
             lastIdentity = identity
             onCount(surface)
         }

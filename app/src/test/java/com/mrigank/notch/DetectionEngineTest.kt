@@ -13,14 +13,14 @@ class DetectionEngineTest {
     private val ig = Surface.INSTAGRAM
 
     @Test fun `first reel counts when the viewer opens (P1)`() {
-        engine.observe(yt, 1, moved = false, nowMs = 0)
+        engine.observe(yt, 1, pageJump = false, nowMs = 0)
         assertEquals(1, counts.size)
     }
 
     @Test fun `swipe to a new reel counts, snap-back to the same reel does not`() {
         engine.observe(yt, 1, false, 0)
-        engine.observe(yt, 1, moved = true, nowMs = 1000) // snap-back: same identity
-        engine.observe(yt, 2, moved = true, nowMs = 2000) // real swipe
+        engine.observe(yt, 1, pageJump = true, nowMs = 1000) // snap-back: same identity
+        engine.observe(yt, 2, pageJump = true, nowMs = 2000) // real swipe
         assertEquals(2, counts.size)
     }
 
@@ -46,11 +46,36 @@ class DetectionEngineTest {
 
     @Test fun `late-loading identity on one short counts once, not twice (E36)`() {
         engine.observe(yt, 1, false, 0)
-        assertTrue(engine.observe(yt, null, moved = true, nowMs = 1000))  // swipe, details not loaded: re-check
-        assertTrue(engine.observe(yt, null, moved = false, nowMs = 1250)) // still loading
-        assertFalse(engine.observe(yt, 2, moved = false, nowMs = 1500))   // loaded: counted by identity
-        engine.observe(yt, 2, moved = true, nowMs = 3000)                 // later snap-back on the same short
+        assertTrue(engine.observe(yt, null, pageJump = true, nowMs = 1000))  // swipe, details not loaded: re-check
+        assertTrue(engine.observe(yt, null, pageJump = false, nowMs = 1250)) // still loading
+        assertFalse(engine.observe(yt, 2, pageJump = false, nowMs = 1500))   // loaded: counted by identity
+        engine.observe(yt, 2, pageJump = true, nowMs = 3000)                 // later snap-back on the same short
         assertEquals(listOf(yt, yt), counts)
+    }
+
+    @Test fun `owner's 3x late-load sequence counts the slow short once (P42, E48)`() {
+        // Measured 2026-12-02: page jump onto a short whose details load late, a 305px touch, then a 4px touch.
+        engine.observe(yt, 1, false, 0)                                   // previous short
+        assertTrue(engine.observe(yt, null, pageJump = true, nowMs = 1000))  // jump onto the slow short: pending
+        assertTrue(engine.observe(yt, null, pageJump = false, nowMs = 1600)) // 305px touch: below threshold, no count
+        assertFalse(engine.observe(yt, null, pageJump = false, nowMs = 2000))// grace over: fallback counts it once
+        engine.observe(yt, 9, pageJump = false, nowMs = 3900)             // 4px touch, details finally loaded
+        assertEquals(2, counts.size)                                      // previous + slow short, not 4
+    }
+
+    @Test fun `after a fallback count, a real jump to a new short still counts`() {
+        engine.observe(yt, 1, false, 0)
+        engine.observe(yt, null, true, 1000); engine.observe(yt, null, false, 2000) // fallback: 2
+        engine.observe(yt, 5, pageJump = true, nowMs = 3000)                         // real swipe: 3
+        assertEquals(3, counts.size)
+    }
+
+    @Test fun `snap-back on an ad does not count the ad again`() {
+        engine.observe(yt, 1, false, 0)
+        engine.observe(yt, null, true, 1000); engine.observe(yt, null, false, 2000) // ad counted: 2
+        assertFalse(engine.observe(yt, null, pageJump = false, nowMs = 3000))      // small touch on the ad
+        assertFalse(engine.observe(yt, null, pageJump = false, nowMs = 4500))
+        assertEquals(2, counts.size)
     }
 
     @Test fun `short with no identity (ad) counts once after the grace period (E33)`() {
@@ -78,7 +103,7 @@ class DetectionEngineTest {
     @Test fun `window events on the same reel count nothing`() {
         engine.observe(yt, 1, false, 0)
         engine.observe(yt, 1, false, 500)
-        assertFalse(engine.observe(yt, 1, moved = false, nowMs = 900))
+        assertFalse(engine.observe(yt, 1, pageJump = false, nowMs = 900))
         assertEquals(1, counts.size)
     }
 

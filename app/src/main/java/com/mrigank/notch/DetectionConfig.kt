@@ -21,6 +21,14 @@ object DetectionConfig {
     const val MISSING_IDENTITY_GRACE_MS = 1000L
     const val MISSING_IDENTITY_RECHECK_MS = 250L
 
+    /**
+     * A settled burst is a real page jump if its largest single scroll delta on the swipe source is at least this
+     * fraction of the full screen height (P42). Only used while identity is missing.
+     * Measured 2026-12-02 on NP1 (1080x2400), YouTube 21.47.483, owner's hand: non-swipes max 513 px (0.21),
+     * real swipes min 612 px (0.255). 0.25 = 600 px there. Tune with the debug log's "maxJump" values.
+     */
+    const val PAGE_JUMP_MIN_SCREEN_FRACTION = 0.25f
+
     // --- YouTube app. Verified 2026-12-02 on NP1, YouTube 21.47.483 ---
     /** Present only while the Shorts viewer is on screen. reel_recycler first: it holds the overlay text. */
     val YT_SHORTS_VIEWER_IDS = listOf(

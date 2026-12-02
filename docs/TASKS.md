@@ -45,7 +45,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] "Left the viewer" uses the active-window ownership check, never the event's package alone (P27, E31, E40)
 - [x] Final event batching value: 100ms (E37)
 - [ ] Test logs: capture logcat to a file continuously during on-device tests (`adb logcat -s Notch > file` in the background) so the buffer can't drop lines
-- [ ] ~~Investigate a stricter ad fallback (E35)~~ Deferred (E43)
+- [x] Stricter ad fallback: adopted as the page-jump rule (P42)
 - [x] JUnit tests (16, all passing): first reel, swipe, snap-back, back-swipe, repeated settles, re-entry, late-load counted once, ad fallback, back-swipe from an ad, swiping past an ad fast, app switch, Chrome repeats / non-reel URLs / leaving Chrome, URL parsing, YouTube identity
 - [x] `DayStore` (SQLite): count per day per surface (E42)
 - [x] `dataExtractionRules`: exclude all data from backup and device transfer (E26)
@@ -53,7 +53,9 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - [x] Debug log: no longer records which other apps are opened; just "viewer closed: other app in front" (E24)
 - [x] Debug screen shows today's count per surface (temporary, until the pill exists)
 - [x] On-phone test over adb (2026-12-02, log captured to file throughout): see results below
-- [ ] Owner's manual YouTube test (10 swipes + 3 half-swipes)
+- [x] Owner's manual YouTube test: 11 swipes + 3 half-swipes → 13 counted. Half-swipes 0 ✅; one slow-loading short counted 3× (+2) → fixed by P42/E48
+- [x] Page-jump rule (0.25 of screen height) + late-identity adoption; 3 new unit tests (20 total) (P42, E48, E49)
+- [ ] adb re-run: normal swipes + 5 fast flicks, report each flick's maxJump; flag any real flick below the threshold before sign-off (P42)
 - [x] Multi-layout config: viewer IDs are a list per app (P40, E47)
 - [ ] Instagram app on-phone count check: in whichever layout the account shows when testing (OQ-28 → P40)
 - [ ] **Investigation, non-blocking (P40):** find the signal for the no-Reels-tab layout (full-screen vertical-swipe reels in the home feed), distinct from inline autoplay in the normal feed. Add it as a new `IG_REELS_VIEWER_IDS` entry once verified

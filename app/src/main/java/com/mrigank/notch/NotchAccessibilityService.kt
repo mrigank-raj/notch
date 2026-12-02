@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.time.LocalDate
@@ -20,20 +21,28 @@ class NotchAccessibilityService : AccessibilityService() {
     private val engine = DetectionEngine { surface -> onCount(surface) }
 
     private var settlePkg: String? = null
-    private var moved = false     // a swipe-source scroll happened since the last observation
+    private var burstMaxJump = 0  // largest |scroll delta| on the swipe source since the last settle (P42)
+    private var anySwipeScroll = false // a swipe-source scroll happened (used when scroll deltas are unavailable, API < 28)
+    private var pageJumpPx = Int.MAX_VALUE
     private var igIndex = -1      // last Instagram pager index (identity, E34)
     private var lastActiveDate: String? = null
     private var lastSnapshotAt = 0L
 
-    private val settled = Runnable { settlePkg?.let { observeApp(it, moved).also { moved = false } } }
+    private val settled = Runnable {
+        val jump = if (Build.VERSION.SDK_INT >= 28) burstMaxJump >= pageJumpPx else anySwipeScroll
+        if (anySwipeScroll) DebugLog.add("settled: maxJump=${burstMaxJump}px (page jump if >= ${pageJumpPx}px) -> ${if (jump) "JUMP" else "no jump"}")
+        burstMaxJump = 0; anySwipeScroll = false
+        settlePkg?.let { observeApp(it, jump) }
+    }
     private val recheck = Runnable { settlePkg?.let { observeApp(it, false) } }
 
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply { notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS }
         store = DayStore.get(this)
+        pageJumpPx = (screenHeightPx() * DetectionConfig.PAGE_JUMP_MIN_SCREEN_FRACTION).toInt()
         heartbeat()
         running = true
-        DebugLog.add("service connected")
+        DebugLog.add("service connected, page jump threshold ${pageJumpPx}px")
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
@@ -63,7 +72,10 @@ class NotchAccessibilityService : AccessibilityService() {
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) engine.leftChrome()
                 if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
                     if (srcId in DetectionConfig.IG_REELS_VIEWER_IDS && e.toIndex >= 0) igIndex = e.toIndex
-                    if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId in DetectionConfig.IG_REELS_VIEWER_IDS) moved = true
+                    if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId in DetectionConfig.IG_REELS_VIEWER_IDS) {
+                        anySwipeScroll = true
+                        if (Build.VERSION.SDK_INT >= 28) burstMaxJump = maxOf(burstMaxJump, kotlin.math.abs(e.scrollDeltaY))
+                    }
                 }
                 if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                     settlePkg = pkg
@@ -76,7 +88,7 @@ class NotchAccessibilityService : AccessibilityService() {
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
-    private fun observeApp(pkg: String, moved: Boolean) {
+    private fun observeApp(pkg: String, pageJump: Boolean) {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return // another window is active (e.g. shade): can't tell, change nothing
         val (surface, identity) = when (pkg) {
@@ -90,7 +102,7 @@ class NotchAccessibilityService : AccessibilityService() {
             else -> return
         }
         val wasOpen = engine.openApp
-        if (engine.observe(surface, identity, moved, SystemClock.uptimeMillis())) {
+        if (engine.observe(surface, identity, pageJump, SystemClock.uptimeMillis())) {
             handler.postDelayed(recheck, DetectionConfig.MISSING_IDENTITY_RECHECK_MS)
         }
         if (wasOpen != null && surface == null) DebugLog.add("viewer closed (${wasOpen.key})")
@@ -116,6 +128,12 @@ class NotchAccessibilityService : AccessibilityService() {
         store.increment(today, surface)
         DebugLog.add("COUNT +1 ${surface.key} (today: ${store.counts(today).values.sum()})")
     }
+
+    /** Full display height in px (portrait). Page-jump threshold is a fraction of it (P42). */
+    private fun screenHeightPx(): Int =
+        if (Build.VERSION.SDK_INT >= 30) getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+            .let { maxOf(it.width(), it.height()) } // longer side: reels are portrait even if we connect in landscape
+        else resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
 
     /** Service heartbeat: today's date once per day (P23, E27). */
     private fun heartbeat() {
