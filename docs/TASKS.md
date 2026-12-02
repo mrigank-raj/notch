@@ -130,6 +130,18 @@ Chrome counting itself moved into M2 (P36).
 4. Raise the standing limit to 60: today's limit doesn't change. Tomorrow it shows 60.
 5. Typing 4 or 501: rejected.
 
+## M5b: Pill v2, "sassy eyes" (P52-P56; spec in docs/design/PILL_DESIGN_SPEC.md)
+
+Built in five reviewed steps. After each: install, screenshot or screen recording of the pill, commit, push, stop for review.
+
+- [ ] **a) Collapsed pill with eyes, all 5 mood poses static.** Black 40dp pill, eyes 66×36dp from the 80×44 viewBox, count 18sp weight 900 tabular. Mood from pct with thresholds in config. Position per OQ-30 (default P51)
+- [ ] **b) Mood animations.** Port of every keyframe track in spec §4 / Cartoon.dc.html; island motion; Angry red glow; count pop kept. Frame loop only while visible, 30 fps cap (E62)
+- [ ] **c) Tap to peek.** Pill takes taps (P56); 380ms spring open, card per spec §5 with mood line, details, progress bar; 1.5s; tap again restarts. Needs OQ-31, OQ-32
+- [ ] **d) Limit-crossed card.** Replaces the expanded nudge (P55): opens by itself for 4s, Eye-roll eyes, 2dp white border, full bar, one 300ms vibration; one-nudge rules unchanged. Needs OQ-31
+- [ ] **e) Reduced-motion fallback.** System "Remove animations" → static mood poses, no loops (spec §8); content description "Notch: {count} reels today. Tap to see details."
+
+**M5 on-phone limit tests** (above) are still pending; they'll be re-run with the new pill.
+
 ## M6: Stats screen
 
 - [ ] Session timer (screen off, idle, viewer close)

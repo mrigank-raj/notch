@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notch animated cartoon eyes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#666}a:hover{color:#333}
+.lid,.brow{transform-box:fill-box}.lid{transform-origin:top}.brow{transform-origin:center}.isl{transform-origin:center}
+@keyframes drift{0%,100%{transform:translate(0,0)}25%,45%{transform:translate(-5px,1px)}65%,85%{transform:translate(4px,-1px)}}
+@keyframes blinkCalm{0%,84%,100%{transform:scaleY(.22)}88%{transform:scaleY(1)}91%{transform:scaleY(.22)}94%{transform:scaleY(1)}97%{transform:scaleY(.22)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes side{0%,60%{transform:translate(6.5px,1px)}66%{transform:translate(-1px,0)}72%,82%{transform:translate(0,0)}88%{transform:translate(8.5px,1px)}93%,100%{transform:translate(6.5px,1px)}}
+@keyframes blinkSide{0%,48%,58%,100%{transform:scaleY(.45)}53%{transform:scaleY(.8)}}
+@keyframes raise{0%,15%,100%{transform:translateY(0)}25%,70%{transform:translateY(-5px) rotate(-12deg)}}
+@keyframes tilt{0%,15%,100%{transform:rotate(0)}25%,70%{transform:rotate(-3deg)}}
+@keyframes pop{0%,100%{transform:translateY(0)}8%{transform:translateY(-10px) rotate(-16deg)}14%{transform:translateY(-6px) rotate(-10deg)}20%,42%{transform:translateY(-8px) rotate(-13deg)}52%{transform:translateY(-1px)}}
+@keyframes squint{0%,100%{transform:scaleY(.55)}25%,40%{transform:scaleY(.72)}}
+@keyframes take{0%,100%{transform:scale(1)}8%{transform:scale(1.09)}14%{transform:scale(.96)}20%{transform:scale(1)}}
+@keyframes roll{0%{transform:translate(0,0)}15%{transform:translate(-8px,0)}30%{transform:translate(-6px,-8px)}45%{transform:translate(2px,-11px)}55%{transform:translate(7px,-7px)}65%,85%{transform:translate(1px,-11px)}100%{transform:translate(0,0)}}
+@keyframes rollLid{0%,55%,100%{transform:scaleY(.3)}70%,85%{transform:scaleY(.44)}}
+@keyframes dip{0%,45%,100%{transform:translateY(0)}60%,85%{transform:translateY(3px)}}
+@keyframes slump{0%,55%,100%{transform:translateY(0) scale(1,1)}70%,85%{transform:translateY(3px) scale(1.04,.92)}}
+.s-calm .pp{animation:drift 6s ease-in-out infinite}.s-calm .lid{animation:blinkCalm 5s infinite}.s-calm.isl{animation:breathe 3s ease-in-out infinite}
+.s-side .pp{animation:side 4.5s ease-in-out infinite}.s-side .lid{animation:blinkSide 4.5s infinite}.s-side .browR{animation:raise 4.5s ease-in-out infinite}.s-side.isl{animation:tilt 4.5s ease-in-out infinite}
+.s-really .lidL{animation:squint 2.4s ease-in-out infinite}.s-really .lidR{transform:scaleY(.05)}.s-really .browR{animation:pop 2.4s ease-in-out infinite}.s-really .browL{transform:translateY(3px) rotate(10deg)}.s-really.isl{animation:take 2.4s ease-out infinite}
+@keyframes tremble{0%,100%{transform:translate(0,1px) scale(.72)}25%{transform:translate(-1px,1px) scale(.72)}75%{transform:translate(1px,1px) scale(.72)}}
+@keyframes shake{0%,70%,100%{transform:translateX(0)}74%{transform:translateX(-5px)}78%{transform:translateX(5px)}82%{transform:translateX(-4px)}86%{transform:translateX(4px)}90%{transform:translateX(0)}}
+@keyframes fume{0%,100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}50%{box-shadow:0 0 0 4px rgba(255,59,48,.9)}}
+@keyframes bL{0%,100%{transform:translateY(4px) rotate(22deg)}50%{transform:translateY(6px) rotate(28deg)}}
+@keyframes bR{0%,100%{transform:translateY(4px) rotate(-22deg)}50%{transform:translateY(6px) rotate(-28deg)}}
+.s-angry .pp{animation:tremble .22s linear infinite}.s-angry .lidL{transform:rotate(16deg) scaleY(.5)}.s-angry .lidR{transform:rotate(-16deg) scaleY(.5)}.s-angry .browL{animation:bL 1.2s ease-in-out infinite}.s-angry .browR{animation:bR 1.2s ease-in-out infinite}.s-angry.isl{animation:shake 2s ease-in-out infinite,fume 1.2s ease-in-out infinite}
+.s-roll .pp{animation:roll 3.2s ease-in-out infinite}.s-roll .lid{animation:rollLid 3.2s ease-in-out infinite}.s-roll .brow{animation:dip 3.2s ease-in-out infinite}.s-roll.isl{animation:slump 3.2s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 1500px; height: 860px; box-sizing: border-box; padding: 56px 64px; background: #F2F2EF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; color: #141414">Notch, animated</h1>
+<p style="margin: 0; font-size: 16px; color: #555">All five moods live, then a closer look. The whole island moves too: it breathes, tilts, does a double take, slumps and shakes.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<div class="isl s-calm" style="height: 64px; background: #000; border-radius: 32px; display: flex; align-items: center; gap: 16px; padding: 0 26px 0 20px">
+<svg width="106" height="58" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl3"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr3"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl3)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr3)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 28px; font-weight: 900">12</span>
+</div>
+<span style="font-size: 17px; font-weight: 800; color: #141414">Unbothered</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<div class="isl s-side" style="height: 64px; background: #000; border-radius: 32px; display: flex; align-items: center; gap: 16px; padding: 0 26px 0 20px">
+<svg width="106" height="58" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl4"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr4"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl4)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr4)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 28px; font-weight: 900">31</span>
+</div>
+<span style="font-size: 17px; font-weight: 800; color: #141414">Side-eye</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<div class="isl s-really" style="height: 64px; background: #000; border-radius: 32px; display: flex; align-items: center; gap: 16px; padding: 0 26px 0 20px">
+<svg width="106" height="58" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl5"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr5"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl5)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr5)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 28px; font-weight: 900">44</span>
+</div>
+<span style="font-size: 17px; font-weight: 800; color: #141414">Really?</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<div class="isl s-roll" style="height: 64px; background: #000; border-radius: 32px; display: flex; align-items: center; gap: 16px; padding: 0 26px 0 20px">
+<svg width="106" height="58" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl6"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr6"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl6)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr6)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 28px; font-weight: 900">63</span>
+</div>
+<span style="font-size: 17px; font-weight: 800; color: #141414">Eye-roll</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<div class="isl s-angry" style="height: 64px; background: #000; border-radius: 32px; display: flex; align-items: center; gap: 16px; padding: 0 26px 0 20px">
+<svg width="106" height="58" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl7"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr7"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl7)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr7)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 28px; font-weight: 900">78</span>
+</div>
+<span style="font-size: 17px; font-weight: 800; color: #141414">Angry</span>
+</div>
+</div>
+
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<sc-for list="{{moods}}" as="m" hint-placeholder-count="4">
+<button onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button>
+</sc-for>
+</div>
+
+<div style="display: flex; gap: 48px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div class="isl {{cls}}" style="height: 132px; width: 420px; background: #000; border-radius: 66px; display: flex; align-items: center; gap: 26px; padding: 0 44px 0 34px; box-sizing: border-box">
+<svg width="216" height="118" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl1"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr1"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl1)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr1)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 54px; font-weight: 900; font-variant-numeric: tabular-nums">{{count}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 420px">
+<span style="font-size: 22px; font-weight: 800; color: #141414">{{label}}</span>
+<span style="font-size: 15px; color: #555">{{desc}}</span>
+<span style="font-size: 15px; color: #141414; font-weight: 600">Tap line: "{{line}}"</span>
+</div>
+</div>
+
+<div style="width: 360px; height: 300px; border-radius: 36px 36px 0 0; overflow: hidden; position: relative; background: #2E3A33">
+<div style="height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; color: #fff; font-size: 13px; font-weight: 600"><span>9:32</span><span>5G 90%</span></div>
+<div style="position: absolute; top: 3px; left: 0; width: 360px; display: flex; justify-content: center">
+<div class="isl {{cls}}" style="height: 40px; padding: 0 16px 0 12px; background: #000; border-radius: 20px; display: flex; align-items: center; gap: 10px">
+<svg width="66" height="36" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="cl2"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="cr2"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#cl2)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#cr2)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums">{{count}}</span>
+</div>
+</div>
+<div style="position: absolute; left: 60px; top: 110px; width: 240px; height: 170px; border-radius: 24px; background: #3E4D44"></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1500,"height":860}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mood: 'calm' }; }
+  renderVals() {
+    const info = {
+      calm: { label: 'Unbothered', count: 12, line: '12. Cute.', desc: 'Under half your limit. Lazy lids, eyes drifting around, a lazy double blink. The island breathes.' },
+      side: { label: 'Side-eye', count: 31, line: '31. I see you.', desc: 'Half to 75%. Pupils dart to the corner and stay, one brow arches, a suspicious squint. The island tilts.' },
+      really: { label: 'Really?', count: 44, line: '44 of 50. Really?', desc: '75% to the limit. One eye squints, the other brow springs up. The island does a double take.' },
+      roll: { label: 'Eye-roll', count: 63, line: '63. Sure, one more.', desc: 'Just over the limit (up to 125%). A full eye-roll up under the lids, brows sink, the island slumps with a sigh.' },
+      angry: { label: 'Angry', count: 78, line: '78. Put. It. Down.', desc: 'Way over (past 125% of the limit). Brows slam into a V, lids slant, pupils shrink and tremble. The island shakes and glows red.' }
+    };
+    const mood = this.state.mood;
+    const keys = ['calm', 'side', 'really', 'roll', 'angry'];
+    return {
+      cls: 's-' + mood,
+      label: info[mood].label,
+      count: info[mood].count,
+      line: info[mood].line,
+      desc: info[mood].desc,
+      moods: keys.map((k) => ({
+        label: info[k].label,
+        pick: () => this.setState({ mood: k }),
+        style: 'font-family: inherit; font-size: 15px; font-weight: 700; padding: 12px 20px; min-height: 44px; border-radius: 22px; cursor: pointer; border: 2px solid #141414; ' + (k === mood ? 'background: #141414; color: #fff' : 'background: transparent; color: #141414')
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

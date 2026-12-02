@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notch tap to peek</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#666}a:hover{color:#333}
+.lid,.brow{transform-box:fill-box}.lid{transform-origin:top}.brow{transform-origin:center}.isl{transform-origin:center}
+@keyframes grow{0%{transform:scale(.4,.5);opacity:.5}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}.grow{animation:grow 380ms cubic-bezier(.3,1.4,.5,1);transform-origin:top center}
+@keyframes drift{0%,100%{transform:translate(0,0)}25%,45%{transform:translate(-5px,1px)}65%,85%{transform:translate(4px,-1px)}}
+@keyframes blinkCalm{0%,84%,100%{transform:scaleY(.22)}88%{transform:scaleY(1)}91%{transform:scaleY(.22)}94%{transform:scaleY(1)}97%{transform:scaleY(.22)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes side{0%,60%{transform:translate(6.5px,1px)}66%{transform:translate(-1px,0)}72%,82%{transform:translate(0,0)}88%{transform:translate(8.5px,1px)}93%,100%{transform:translate(6.5px,1px)}}
+@keyframes blinkSide{0%,48%,58%,100%{transform:scaleY(.45)}53%{transform:scaleY(.8)}}
+@keyframes raise{0%,15%,100%{transform:translateY(0)}25%,70%{transform:translateY(-5px) rotate(-12deg)}}
+@keyframes tilt{0%,15%,100%{transform:rotate(0)}25%,70%{transform:rotate(-3deg)}}
+@keyframes pop{0%,100%{transform:translateY(0)}8%{transform:translateY(-10px) rotate(-16deg)}14%{transform:translateY(-6px) rotate(-10deg)}20%,42%{transform:translateY(-8px) rotate(-13deg)}52%{transform:translateY(-1px)}}
+@keyframes squint{0%,100%{transform:scaleY(.55)}25%,40%{transform:scaleY(.72)}}
+@keyframes take{0%,100%{transform:scale(1)}8%{transform:scale(1.09)}14%{transform:scale(.96)}20%{transform:scale(1)}}
+@keyframes roll{0%{transform:translate(0,0)}15%{transform:translate(-8px,0)}30%{transform:translate(-6px,-8px)}45%{transform:translate(2px,-11px)}55%{transform:translate(7px,-7px)}65%,85%{transform:translate(1px,-11px)}100%{transform:translate(0,0)}}
+@keyframes rollLid{0%,55%,100%{transform:scaleY(.3)}70%,85%{transform:scaleY(.44)}}
+@keyframes dip{0%,45%,100%{transform:translateY(0)}60%,85%{transform:translateY(3px)}}
+@keyframes slump{0%,55%,100%{transform:translateY(0) scale(1,1)}70%,85%{transform:translateY(3px) scale(1.04,.92)}}
+@keyframes tremble{0%,100%{transform:translate(0,1px) scale(.72)}25%{transform:translate(-1px,1px) scale(.72)}75%{transform:translate(1px,1px) scale(.72)}}
+@keyframes shake{0%,70%,100%{transform:translateX(0)}74%{transform:translateX(-5px)}78%{transform:translateX(5px)}82%{transform:translateX(-4px)}86%{transform:translateX(4px)}90%{transform:translateX(0)}}
+@keyframes fume{0%,100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}50%{box-shadow:0 0 0 4px rgba(255,59,48,.9)}}
+@keyframes bL{0%,100%{transform:translateY(4px) rotate(22deg)}50%{transform:translateY(6px) rotate(28deg)}}
+@keyframes bR{0%,100%{transform:translateY(4px) rotate(-22deg)}50%{transform:translateY(6px) rotate(-28deg)}}
+.s-calm .pp{animation:drift 6s ease-in-out infinite}.s-calm .lid{animation:blinkCalm 5s infinite}.s-calm.isl{animation:breathe 3s ease-in-out infinite}
+.s-side .pp{animation:side 4.5s ease-in-out infinite}.s-side .lid{animation:blinkSide 4.5s infinite}.s-side .browR{animation:raise 4.5s ease-in-out infinite}.s-side.isl{animation:tilt 4.5s ease-in-out infinite}
+.s-really .lidL{animation:squint 2.4s ease-in-out infinite}.s-really .lidR{transform:scaleY(.05)}.s-really .browR{animation:pop 2.4s ease-in-out infinite}.s-really .browL{transform:translateY(3px) rotate(10deg)}.s-really.isl{animation:take 2.4s ease-out infinite}
+.s-roll .pp{animation:roll 3.2s ease-in-out infinite}.s-roll .lid{animation:rollLid 3.2s ease-in-out infinite}.s-roll .brow{animation:dip 3.2s ease-in-out infinite}.s-roll.isl{animation:slump 3.2s ease-in-out infinite}
+.s-angry .pp{animation:tremble .22s linear infinite}.s-angry .lidL{transform:rotate(16deg) scaleY(.5)}.s-angry .lidR{transform:rotate(-16deg) scaleY(.5)}.s-angry .browL{animation:bL 1.2s ease-in-out infinite}.s-angry .browR{animation:bR 1.2s ease-in-out infinite}.s-angry.isl{animation:shake 2s ease-in-out infinite,fume 1.2s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 1660px; height: 900px; box-sizing: border-box; padding: 56px 64px; background: #F2F2EF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; color: #141414">Tap to peek</h1>
+<p style="margin: 0; font-size: 16px; color: #555">Tap any island below (real size). It springs open for 1.5 s with a mood line, today's numbers and a progress bar, then shrinks back.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{moods}}" as="m" hint-placeholder-count="5">
+<div style="height: 120px; border-radius: 24px 24px 0 0; background: #2E3A33; position: relative; display: flex; justify-content: center; padding-top: 6px; box-sizing: border-box">
+<sc-if value="{{m.notOpen}}" hint-placeholder-val="{{ true }}">
+<button class="isl {{m.cls}}" onClick="{{m.tap}}" aria-label="{{m.aria}}" style="height: 40px; border: 0; cursor: pointer; padding: 0 16px 0 12px; background: #000; border-radius: 20px; display: flex; align-items: center; gap: 10px; font-family: inherit">
+<svg width="66" height="36" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="a{{m.uid}}"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="b{{m.uid}}"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#a{{m.uid}})"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#b{{m.uid}})"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 18px; font-weight: 900">{{m.count}}</span>
+</button>
+</sc-if>
+<sc-if value="{{m.isOpen}}" hint-placeholder-val="{{ false }}">
+<div class="grow" style="position: absolute; top: 6px; left: 6px; right: 6px; z-index: 2">
+<button class="isl {{m.cls}}" onClick="{{m.tap}}" aria-label="{{m.aria}}" style="width: 100%; border: 0; cursor: pointer; padding: 12px 14px; background: #000; border-radius: 24px; display: flex; flex-direction: column; gap: 8px; font-family: inherit; text-align: left">
+<span style="display: flex; align-items: center; gap: 10px">
+<svg width="60" height="33" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="c{{m.uid}}"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="d{{m.uid}}"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#c{{m.uid}})"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#d{{m.uid}})"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 15px; font-weight: 900; line-height: 1.2">{{m.line}}</span>
+</span>
+<span style="color: #A8A8A8; font-size: 12px; font-weight: 600">{{m.sub}}</span>
+<span style="height: 4px; border-radius: 2px; background: #2A2A2A; display: block"><span style="height: 4px; border-radius: 2px; display: block; width: {{m.pct}}; background: {{m.bar}}"></span></span>
+</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 800; color: #141414">Every open state, at 1.5×</h2>
+<p style="margin: 0; font-size: 15px; color: #555">Five tap peeks, plus the card that opens by itself the moment you cross your limit.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 36px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div class="isl {{c.cls}}" style="width: 460px; box-sizing: border-box; padding: 18px 22px; background: #000; border-radius: 36px; display: flex; flex-direction: column; gap: 12px; border: {{c.border}}">
+<span style="display: flex; align-items: center; gap: 16px">
+<svg width="90" height="50" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="e{{c.uid}}"><ellipse cx="24" cy="25" rx="13" ry="15"/></clipPath><clipPath id="f{{c.uid}}"><ellipse cx="56" cy="25" rx="13" ry="15"/></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"/><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"/><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"/><circle cx="3" cy="-3" r="2.4" fill="#fff"/></g></g><g clip-path="url(#e{{c.uid}})"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"/></g><g clip-path="url(#f{{c.uid}})"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"/></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.8" fill="none" stroke-linecap="round"/></svg>
+<span style="color: #fff; font-size: 23px; font-weight: 900; line-height: 1.2">{{c.line}}</span>
+</span>
+<span style="color: #A8A8A8; font-size: 17px; font-weight: 600">{{c.sub}}</span>
+<span style="height: 6px; border-radius: 3px; background: #2A2A2A; display: block"><span style="height: 6px; border-radius: 3px; display: block; width: {{c.pct}}; background: {{c.bar}}"></span></span>
+</div>
+<span style="font-size: 15px; font-weight: 700; color: #141414">{{c.label}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1660,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: null }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const data = [
+      { k: 'calm', label: 'Unbothered · under 50%', count: 12, line: '12. Cute.', sub: '12 of 50 today · about 10 min', pct: '24%', bar: '#fff' },
+      { k: 'side', label: 'Side-eye · 50 to 75%', count: 31, line: '31. I see you.', sub: '31 of 50 today · about 26 min', pct: '62%', bar: '#fff' },
+      { k: 'really', label: 'Really? · 75% to the limit', count: 44, line: '44 of 50. Really?', sub: '6 left · about 37 min today', pct: '88%', bar: '#fff' },
+      { k: 'roll', label: 'Eye-roll · up to 125%', count: 59, line: '59. Sure, one more.', sub: '9 over · about 49 min today', pct: '100%', bar: '#fff' },
+      { k: 'angry', label: 'Angry · past 125%', count: 78, line: '78. Put. It. Down.', sub: '28 over · about 65 min today', pct: '100%', bar: '#FF453A' }
+    ];
+    const open = this.state.open;
+    const moods = data.map((d, i) => ({
+      uid: 'm' + i, cls: 's-' + d.k, count: d.count, line: d.line, sub: d.sub, pct: d.pct, bar: d.bar,
+      aria: 'Notch: ' + d.count + ' reels today. Tap to peek',
+      isOpen: open === d.k, notOpen: open !== d.k,
+      tap: () => {
+        this.setState({ open: d.k });
+        clearTimeout(this.t);
+        this.t = setTimeout(() => this.setState({ open: null }), 1500);
+      }
+    }));
+    const cards = data.map((d, i) => ({ uid: 'c' + i, cls: 's-' + d.k, line: d.line, sub: d.sub, pct: d.pct, bar: d.bar, label: 'Tap · ' + d.label, border: 'none' }));
+    cards.push({ uid: 'cx', cls: 's-roll', line: '51. You said 50.', sub: 'Wow. About 42 min today.', pct: '100%', bar: '#fff', label: 'Limit crossed · opens by itself for 4 s, one vibration', border: '2px solid #fff' });
+    return { moods, cards };
+  }
+}
+</script>
+</body>
+</html>
