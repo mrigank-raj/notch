@@ -23,7 +23,7 @@ class MoodMotionTest {
 
     @Test fun `blink closes fully at 88 percent and the island breathes to 1_04`() {
         assertEquals(1f, MoodMotion.eyes(Mood.UNBOTHERED, 4400).lidL, eps)          // 88% of 5 s
-        assertEquals(.22f, MoodMotion.eyes(Mood.UNBOTHERED, 4550).lidL, eps)        // 91%
+        assertEquals(.4f, MoodMotion.eyes(Mood.UNBOTHERED, 4550).lidL, eps)         // 91%: back to the heavier rest (P62)
         assertEquals(1.04f, MoodMotion.island(Mood.UNBOTHERED, 1500).scaleX, eps)  // 50% of 3 s
     }
 

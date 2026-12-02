@@ -58,7 +58,7 @@ object MoodMotion {
     // Unbothered
     private val driftX = track(6000, IO, 0 to 0, .25 to -5, .45 to -5, .65 to 4, .85 to 4, 1 to 0)
     private val driftY = track(6000, IO, 0 to 0, .25 to 1, .45 to 1, .65 to -1, .85 to -1, 1 to 0)
-    private val blinkCalm = track(5000, E, 0 to .22, .84 to .22, .88 to 1, .91 to .22, .94 to 1, .97 to .22, 1 to .22)
+    private val blinkCalm = track(5000, E, 0 to .4, .84 to .4, .88 to 1, .91 to .4, .94 to 1, .97 to .4, 1 to .4) // rest .4, not .22 (P62)
     private val breathe = track(3000, IO, 0 to 1, .5 to 1.04, 1 to 1)
 
     // Side-eye
