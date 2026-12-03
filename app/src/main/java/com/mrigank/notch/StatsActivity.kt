@@ -83,8 +83,10 @@ class StatsActivity : Activity() {
         column.addView(LinearLayout(this).apply {
             listOf(7, 30).forEach { n ->
                 addView(Button(context).apply {
-                    text = "$n days"; isAllCaps = false; isEnabled = n != rangeDays // the selected range is the disabled one
-                    contentDescription = if (n == rangeDays) "$n days, selected" else "Show $n days"
+                    text = "$n days"; isAllCaps = false
+                    isSelected = n == rangeDays; alpha = if (isSelected) 1f else .45f // the selected range is the bright one
+                    if (isSelected) typeface = Typeface.DEFAULT_BOLD
+                    contentDescription = if (isSelected) "$n days, selected" else "Show $n days"
                     setOnClickListener { rangeDays = n; render() }
                 })
             }
@@ -128,7 +130,7 @@ class StatsActivity : Activity() {
     private fun appRows(split: Map<Surface, AppTotal>) = split.forEach { (s, t) ->
         column.addView(LinearLayout(this).apply {
             addView(text(APP_NAMES.getValue(s), 15f, SECONDARY), LinearLayout.LayoutParams(dp(110), LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(text("${t.count} · ${formatDuration(t.seconds)}", 15f, PRIMARY))
+            addView(text("${t.count} ${if (t.count == 1) "reel" else "reels"} · ${formatDuration(t.seconds)}", 15f, PRIMARY))
             setPadding(0, dp(4), 0, 0)
         })
     }
@@ -172,7 +174,8 @@ class StatsActivity : Activity() {
 
 /**
  * One series of day bars: thin bars with 4dp rounded tops on a baseline, 2dp gaps, a recessive max line, no legend
- * (the heading names it). Tap or drag selects a day and the caption shows its value; the newest day starts selected.
+ * (the heading names it). Tapping a day selects it and the caption shows its value; the newest day starts selected.
+ * Only taps: a drag belongs to the page scroll.
  * The content description lists every day, so the numbers are readable without the chart.
  */
 private class DayBars(
@@ -236,13 +239,12 @@ private class DayBars(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_MOVE) {
-            parent.requestDisallowInterceptTouchEvent(true)
+        if (e.action == MotionEvent.ACTION_UP) { // a scroll sends CANCEL instead, so only a tap gets here
             val i = (e.x / slot()).toInt().coerceIn(0, days.lastIndex)
             if (i != selected) { selected = i; invalidate() }
+            performClick()
         }
-        if (e.action == MotionEvent.ACTION_UP) performClick()
-        return true
+        return true // keep the gesture so the UP arrives
     }
 
     override fun performClick(): Boolean { super.performClick(); return true }

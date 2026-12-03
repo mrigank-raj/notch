@@ -144,7 +144,7 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 
 **M5b status:** done, signed off 2026-12-03 (P67).
 
-**M5 on-phone limit tests** (E75): range, lowering, raising from tomorrow, the 30s wait and its restart, wrong and right phrase all passed over Wi-Fi. Still to run: "not a raise", lowering cancels today's raise, restore to 50 (the phone dropped off Wi-Fi).
+**M5 on-phone limit tests** (E75, E76): all passed over Wi-Fi: range, lowering, raising from tomorrow, the 30s wait and its restart, wrong and right phrase, "not a raise", lowering cancels today's raise. Limit restored to 50 today and tomorrow.
 
 ## M6: Stats screen
 
@@ -156,7 +156,7 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 - [x] Service-off banner on the home/stats screen with a "Fix" button that opens Accessibility settings (P39). No background notification check (E46)
 - [x] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17, E72)
 - [x] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked; DATA_STARTS; timer idle, resume, midnight split (18 new; 62 total)
-- [ ] Installed and screenshotted on the phone
+- [x] Installed and screenshotted on the phone (test-logs/m6/); fixes from the screenshots in E77
 - [ ] Owner review and on-phone test (below)
 
 **How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes, and those 2 minutes are counted. On day 1 the projections say "Projections unlock after 3 days". Check the numbers against a hand calculation once they unlock.
