@@ -46,14 +46,14 @@ class StatsActivity : Activity() {
     private var sampleCase = SampleCase.BETTER
     private var sampleDayOffset = 0 // preview only: "Next day's line" shows the next day's rotation
     private lateinit var column: LinearLayout
-    private var eyes: EyesView? = null
-    private var eyesMood = Mood.UNBOTHERED
+    private var onFrame: ((Long) -> Unit)? = null  // the eyes (and z's) on this render
+    private var onStatic: (() -> Unit)? = null      // their pose with "Remove animations"
     private val sample get() = intent.getBooleanExtra(SAMPLE, false)
     private val density get() = resources.displayMetrics.density
 
     private val frame = object : Runnable {
         override fun run() {
-            eyes?.pose = MoodMotion.eyes(eyesMood, SystemClock.uptimeMillis())
+            onFrame?.invoke(SystemClock.uptimeMillis())
             handler.postDelayed(this, 33)
         }
     }
@@ -90,23 +90,85 @@ class StatsActivity : Activity() {
             val limit = LimitStore(this).limits(today.toString()).limitOn(today.toString())
             Stats(it.rows(), it.activeDays(), today, DayStore.DATA_STARTS, it.dayLimits(), limit, it.quarterCounts())
         }
-        column.removeAllViews(); eyes = null
+        column.removeAllViews(); onFrame = null; onStatic = null
         if (sample) column.addView(samplePicker())
-        if (!sample && !NotchAccessibilityService.running) column.addView(serviceOffBanner()) // redesigned in step d
-        column.addView(header(today))
+        // Notch is asleep (P39, P69): banner on top in place of the header; sleeping eyes; only Today dims (OQ-40)
+        val asleep = if (sample) sampleCase == SampleCase.ASLEEP else !NotchAccessibilityService.running
+        if (asleep) column.addView(asleepBanner()) else column.addView(header(today))
         if (!stats.started) {
-            column.addView(text("Your stats start on ${LocalDate.parse(DayStore.DATA_STARTS).format(DAY_LONG)}.", 17f, 800, PRIMARY)
-                .padTop(48)) // placeholder until step d
-            footer(stats.todayLimit)
+            if (asleep) column.addView(asleepBlock()) else column.addView(beforeStartBlock(today, stats))
+            divider(); costSection(stats)             // locked, 0 of 3 days
+            divider(); footer(stats.todayLimit)       // the limit can still be set (OQ-40)
         } else {
-            todaySection(stats, today)
+            todaySection(stats, today, asleep)
             divider(); costSection(stats)
             divider(); weekSection(stats)
             divider(); whenWhereSection(stats, today)
             divider(); footer(stats.todayLimit)
         }
         handler.removeCallbacks(frame)
-        eyes?.let { e -> if (reducedMotion()) e.pose = EyePose.static(eyesMood) else handler.post(frame) }
+        if (reducedMotion()) onStatic?.invoke() else if (onFrame != null) handler.post(frame)
+    }
+
+    /** "Notch is asleep" banner (Stats.dc.html, 2nd phone): "Wake up" opens Accessibility settings (P39). */
+    private fun asleepBanner() = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(14), dp(14), dp(14))
+        background = GradientDrawable().apply {
+            cornerRadius = dpf(18f); setColor(Color.parseColor("#3A1210")); setStroke(dpf(1.5f).toInt(), RED)
+        }
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("Notch is asleep", 15f, 800, PRIMARY))
+            addView(text("Reels aren't being counted right now.", 13f, 500, Color.parseColor("#F0B4AE")), wrap().apply { topMargin = dp(3) })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text("Wake up", 15f, 800, Color.BLACK).apply {
+            gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0)
+            background = GradientDrawable().apply { cornerRadius = dpf(20f); setColor(Color.WHITE) }
+            isClickable = true; isFocusable = true
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginStart = dp(12) })
+    }
+
+    /** Sleeping eyes with floating z's, "Not watching." and how to fix it. */
+    private fun asleepBlock() = centred(dp(56), dp(56)).apply {
+        addView(sleepingEyes())
+        addView(text("Not watching.", 22f, 900, PRIMARY), wrap().apply { topMargin = dp(18) })
+        addView(text("Your phone turned Notch off. Tap Wake up, then switch Notch back on.", 15f, 500, SECONDARY).apply {
+            gravity = Gravity.CENTER; maxWidth = dp(280)
+        }, wrap().apply { topMargin = dp(10) })
+    }
+
+    /** Before DATA_STARTS (3rd phone): relaxed eyes and the start date. */
+    private fun beforeStartBlock(today: LocalDate, stats: Stats) = centred(dp(64), dp(64)).apply {
+        val e = EyesView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        addView(e, LinearLayout.LayoutParams(dp(168), dp(92)))
+        onFrame = { t -> e.pose = EyePose.relaxed(MoodMotion.eyes(Mood.UNBOTHERED, t)) }
+        onStatic = { e.pose = EyePose.relaxed(EyePose.static(Mood.UNBOTHERED)) }
+        onStatic?.invoke()
+        val start = stats.startDate
+        val when_ = if (start == today.plusDays(1)) "tomorrow" else "on ${start.format(DAY_MONTH)}"
+        addView(text("Your stats start $when_.", 22f, 900, PRIMARY), wrap().apply { topMargin = dp(22) })
+        addView(text("Scroll the way you normally do. Don't try to impress me.", 15f, 500, SECONDARY).apply {
+            gravity = Gravity.CENTER; maxWidth = dp(290)
+        }, wrap().apply { topMargin = dp(10) })
+    }
+
+    /** Eyes shut with two z's drifting up and fading (2.4 s, the second 1.2 s later). */
+    private fun sleepingEyes() = android.widget.FrameLayout(this).apply {
+        clipChildren = false
+        addView(EyesView(context).apply { pose = EyePose.SLEEP; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
+            android.widget.FrameLayout.LayoutParams(dp(168), dp(92), Gravity.CENTER))
+        val z = ZzzView(context)
+        addView(z, android.widget.FrameLayout.LayoutParams(dp(50), dp(92), Gravity.CENTER).apply { leftMargin = dp(168 / 2 + 2 + 50 / 2) }) // centred, then moved so it starts 2dp right of the eyes
+        onFrame = { t -> z.time = t }
+        onStatic = { z.time = ZzzView.STATIC_T }
+        onStatic?.invoke()
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(92))
+    }
+
+    private fun centred(top: Int, bottom: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, top, 0, bottom)
     }
 
     // --- sections ---
@@ -118,26 +180,35 @@ class StatsActivity : Activity() {
     }
 
     /** Today: eyes in today's mood, mood line, big count over the limit, bar, minutes (spec §1). */
-    private fun todaySection(stats: Stats, today: LocalDate) {
+    private fun todaySection(stats: Stats, today: LocalDate, asleep: Boolean) {
         val split = stats.split(today)
         val count = split.values.sumOf { it.count }; val seconds = split.values.sumOf { it.seconds }
         val limit = stats.todayLimit; val over = count > limit
-        eyesMood = moodFor(count, limit)
+        val mood = moodFor(count, limit)
         val then = stats.byThisTimeYesterday(if (sample) SAMPLE_NOW else LocalTime.now())
         val situation = moodSituation(count, limit, then)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(64), 0, dp(72))
         }
-        val e = EyesView(this).apply { pose = EyePose.static(eyesMood); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        eyes = e
-        col.addView(e, LinearLayout.LayoutParams(dp(168), dp(92)))
-        col.addView(text(moodLine(situation, count, limit, seconds, today), 19f, 800, if (over) RED_TEXT else PRIMARY).apply {
-            gravity = Gravity.CENTER; maxWidth = dp(280); setLineSpacing(0f, 1.3f)
-        }, wrap().apply { topMargin = dp(18) })
-        if (then != null && situation != MoodSituation.NO_COMPARISON)
-            col.addView(text("$count now · $then by this time yesterday", 13f, 600, DIM), wrap().apply { topMargin = dp(6) })
-        col.addView(LinearLayout(this).apply {
+        if (asleep) {
+            col.addView(asleepBlock().apply { setPadding(0, 0, 0, 0) })
+        } else {
+            val e = EyesView(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            col.addView(e, LinearLayout.LayoutParams(dp(168), dp(92)))
+            onFrame = { t -> e.pose = MoodMotion.eyes(mood, t) }
+            onStatic = { e.pose = EyePose.static(mood) }
+            onStatic?.invoke()
+            col.addView(text(moodLine(situation, count, limit, seconds, today), 19f, 800, if (over) RED_TEXT else PRIMARY).apply {
+                gravity = Gravity.CENTER; maxWidth = dp(280); setLineSpacing(0f, 1.3f)
+            }, wrap().apply { topMargin = dp(18) })
+            if (then != null && situation != MoodSituation.NO_COMPARISON)
+                col.addView(text("$count now · $then by this time yesterday", 13f, 600, DIM), wrap().apply { topMargin = dp(6) })
+        }
+        // While asleep, today's numbers are incomplete, so they dim (Stats.dc.html, 2nd phone)
+        val numbers = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; if (asleep) alpha = .45f }
+        col.addView(numbers, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        numbers.addView(LinearLayout(this).apply {
             gravity = Gravity.BOTTOM
             addView(text("$count", 88f, 900, if (over) RED_TEXT else PRIMARY).apply {
                 letterSpacing = -0.02f; includeFontPadding = false; fontFeatureSettings = "tnum"
@@ -145,10 +216,10 @@ class StatsActivity : Activity() {
             addView(text("/ $limit", 26f, 800, DIM).apply { includeFontPadding = false; setPadding(dp(8), 0, 0, dp(10)) })
             contentDescription = "$count of $limit reels today"
         }, wrap().apply { topMargin = dp(36) })
-        col.addView(ProgressBarView(this, (count.toFloat() / limit).coerceIn(0f, 1f), if (over) RED else PRIMARY),
+        numbers.addView(ProgressBarView(this, (count.toFloat() / limit).coerceIn(0f, 1f), if (over) RED else PRIMARY),
             LinearLayout.LayoutParams(dp(220), dp(6)).apply { topMargin = dp(18) })
-        col.addView(text("reels today · ${roundMinutes(seconds)} min watched", 15f, 600, SECONDARY), wrap().apply { topMargin = dp(18) })
-        col.addView(streakBox(stats.streak()), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(40) })
+        numbers.addView(text("reels today · ${roundMinutes(seconds)} min watched", 15f, 600, SECONDARY), wrap().apply { topMargin = dp(18) })
+        numbers.addView(streakBox(stats.streak()), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(40) })
         column.addView(col)
     }
 
@@ -292,14 +363,6 @@ class StatsActivity : Activity() {
         column.addView(col)
     }
 
-    /** Pre-redesign banner, kept working until step d replaces it ("Notch is asleep"). */
-    private fun serviceOffBanner() = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        setBackgroundColor(Color.parseColor("#3A1414")); setPadding(dp(12), dp(8), dp(8), dp(8))
-        addView(text("Notch is off. Reels aren't being counted.", 15f, 600, PRIMARY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(pill("Fix", true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
-    }
-
     // --- sample preview ---
 
     private fun samplePicker() = LinearLayout(this).apply {
@@ -361,7 +424,8 @@ class StatsActivity : Activity() {
             }
         }
         val starts = when (case) {
-            SampleCase.LOCKED -> today.minusDays(1); SampleCase.DAY_ONE -> today; else -> today.minusDays(29)
+            SampleCase.LOCKED -> today.minusDays(1); SampleCase.DAY_ONE -> today; SampleCase.BEFORE_START -> today.plusDays(1)
+            else -> today.minusDays(29)
         }.toString()
         return Stats(rows, active, today, starts, limits, todayLimit = 50, quarters = quarters)
     }
@@ -377,7 +441,8 @@ class StatsActivity : Activity() {
 
     enum class SampleCase(val label: String) {
         BETTER("Better"), SAME("Same"), WORSE("Worse"), OVER("Over limit"), NO_YESTERDAY("No yesterday"), FEW("Under 5 reels"),
-        STREAK_BROKEN("Streak broken"), DAY_ONE("Day 1"), WEEK_MORE("Week: more"), WEEK_SAME("Week: same"), LOCKED("Projections locked")
+        STREAK_BROKEN("Streak broken"), DAY_ONE("Day 1"), WEEK_MORE("Week: more"), WEEK_SAME("Week: same"), LOCKED("Projections locked"),
+        ASLEEP("Notch is asleep"), BEFORE_START("Before data starts")
     }
 
     // --- small builders ---
@@ -414,7 +479,7 @@ class StatsActivity : Activity() {
         /** The design's sample reels per hour, 12 am to 11 pm (Stats4.dc.html). */
         private val SAMPLE_HOURS = intArrayOf(15, 9, 2, 0, 0, 0, 0, 1, 3, 2, 2, 3, 5, 4, 3, 3, 4, 5, 6, 7, 8, 9, 11, 16)
         private val APP_NAMES = mapOf(Surface.INSTAGRAM to "Instagram", Surface.YOUTUBE to "YouTube", Surface.CHROME to "Chrome")
-        private val DAY_LONG = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+        private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
         val DAY_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
         // Spec colours: white text, grey inks, red; no blue (P69)
         const val PRIMARY = 0xFFFFFFFF.toInt()
@@ -455,6 +520,26 @@ private class HourStrip(context: Context, private val b: Busiest) : View(context
             r.set(h * (w + gap), 0f, h * (w + gap) + w, height.toFloat()); c.drawRoundRect(r, 3 * dp, 3 * dp, paint)
         }
     }
+}
+
+/** Two z's floating up and fading out (Stats.dc.html keyframes "zz": 2.4 s ease-out, the second 1.2 s behind). */
+private class ZzzView(context: Context) : View(context) {
+    var time = 0L; set(v) { field = v; invalidate() }
+    private val dp = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#9A9A9A"); typeface = StatsActivity.weight(800) }
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    override fun onDraw(c: Canvas) {
+        z(c, time, 18f, 0f, 40f); z(c, time - 1200, 14f, 12f, 34f)
+    }
+    /** Keyframes: 0% at rest and invisible, 20% fully visible, 100% moved (+14, -26) and gone. */
+    private fun z(c: Canvas, t: Long, sp: Float, x: Float, y: Float) {
+        val f = Math.floorMod(t, 2400L) / 2400f
+        val move = Bezier.EASE_OUT.at(f)
+        paint.alpha = ((if (f < .2f) f / .2f else 1f - (f - .2f) / .8f) * 255).toInt().coerceIn(0, 255)
+        paint.textSize = sp * dp
+        c.drawText("z", (x + 14 * move) * dp, (y - 26 * move) * dp, paint)
+    }
+    companion object { const val STATIC_T = 700L } // with Remove animations: both z's visible, part-way up
 }
 
 /** Streak dots (spec §1): white = under, red = over, dashed = Notch off / no data, ring = today; day letters under. */

@@ -169,7 +169,7 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 - [x] **a) Layout and sections with the new copy** (E79): Today, cost, This week, When and where, footer
 - [x] **b) Quarter-hour counts in the UI** (E80): danger hour (busiest 2 hours with their share, P70) + 24-hour strip; mood line rules with rotating lines vs this time yesterday
 - [x] **c) Streak** (per-day limits) **+ week-over-week headline** (E81); comparison only from 5 reels (P71)
-- [ ] **d) Notch-off and before-data-starts states**
+- [x] **d) Notch-off and before-data-starts states** (E82)
 
 ## M7: Broken-detection alert
 

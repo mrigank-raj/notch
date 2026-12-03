@@ -24,8 +24,17 @@ data class EyePose(
     val lidL: Float = 0f, val lidR: Float = 0f, val lidRotL: Float = 0f, val lidRotR: Float = 0f,
     val browLY: Float = 0f, val browLRot: Float = 0f, val browRY: Float = 0f, val browRRot: Float = 0f,
     val browFlat: Float = 1f, // vertical scale of both brow curves around their centre: < 1 = flatter
+    val closedLines: Boolean = false, // sleeping: the closed-eye curves drawn over shut lids (stats "Notch is asleep")
 ) {
     companion object {
+        /** Stats "Notch is asleep" (Stats.dc.html, 2nd phone): lids shut, closed-eye curves, relaxed brows dropped 3. */
+        val SLEEP = EyePose(lidL = 1f, lidR = 1f, browLY = 5.5f, browRY = 5.5f, browFlat = .69f, closedLines = true)
+        /**
+         * Stats "before your data starts" (3rd phone): Unbothered's drift and slow double blink with the design's
+         * relaxed brows (path "M13 9 Q24 5 35 8" = the normal brow ~2.5 lower and ~0.69 as tall).
+         */
+        fun relaxed(base: EyePose) = base.copy(browLY = 2.5f, browRY = 2.5f, browFlat = .69f)
+
         /** Static pose = each mood's most expressive moment (P61). Also the reduced-motion pose. */
         fun static(m: Mood) = when (m) {
             Mood.UNBOTHERED -> EyePose(lidL = .4f, lidR = .4f, browLY = 2.5f, browRY = 2.5f, browFlat = .45f) // lazy, sleepy
@@ -54,6 +63,8 @@ class EyesView(context: Context) : View(context) {
     private val clipR = Path().apply { addOval(eyeR, Path.Direction.CW) }
     private val browLPath = Path().apply { moveTo(13f, 7f); quadTo(24f, 1f, 35f, 6f) }
     private val browRPath = Path().apply { moveTo(45f, 6f); quadTo(56f, 1f, 67f, 7f) }
+    private val closedPath = Path().apply { moveTo(12f, 30f); quadTo(24f, 36f, 36f, 30f); moveTo(44f, 30f); quadTo(56f, 36f, 68f, 30f) }
+    private val closed = Paint(brow).apply { strokeWidth = 3f }
 
     override fun onDraw(c: Canvas) {
         val p = pose
@@ -63,6 +74,7 @@ class EyesView(context: Context) : View(context) {
         pupil(c, 24f, p); pupil(c, 56f, p)
         lid(c, clipL, 24f, 8f, p.lidL, p.lidRotL); lid(c, clipR, 56f, 40f, p.lidR, p.lidRotR)
         browStroke(c, browLPath, 24f, p.browLY, p.browLRot, p.browFlat); browStroke(c, browRPath, 56f, p.browRY, p.browRRot, p.browFlat)
+        if (p.closedLines) c.drawPath(closedPath, closed)
         c.restore()
     }
 

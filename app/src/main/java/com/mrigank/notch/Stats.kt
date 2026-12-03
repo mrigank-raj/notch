@@ -31,6 +31,7 @@ class Stats(
     quarters: Map<String, IntArray> = emptyMap(),
 ) {
     private val start = LocalDate.parse(dataStarts)
+    val startDate: LocalDate get() = start
     private val rows = rows.filter { it.date >= dataStarts }
     private val active = active.filterTo(HashSet()) { it >= dataStarts }
     private val quarters = quarters.filterKeys { it >= dataStarts }
