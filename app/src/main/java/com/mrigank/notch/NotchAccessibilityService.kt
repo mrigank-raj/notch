@@ -89,8 +89,10 @@ class NotchAccessibilityService : AccessibilityService() {
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                     closeApp("chrome in front")
                     readUrlBar()?.let(engine::chromeUrl)
+                    refreshChromeTop()
                 } else if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && srcId == DetectionConfig.CHROME_URL_BAR_ID) {
                     e.source?.text?.toString()?.let(engine::chromeUrl)
+                    refreshChromeTop()
                 }
             }
             else -> { // Instagram / YouTube app
@@ -117,7 +119,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private fun updatePill() {
         val usable = getSystemService(PowerManager::class.java).isInteractive &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (usable && engine.viewerOpen) pill.show(todayTotal, todayLimit()) else pill.hide()
+        if (usable && engine.viewerOpen) pill.show(todayTotal, todayLimit(), pillTopPx()) else pill.hide()
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
@@ -197,6 +199,31 @@ class NotchAccessibilityService : AccessibilityService() {
             DebugLog.add("NUDGE: limit $limit crossed at $todayTotal")
         }
     }
+
+    private var chromeTopPx = 0 // bottom edge of Chrome's top controls, refreshed on Chrome events
+
+    /** Pill top edge = where the reel content starts + per-surface gap (P64). */
+    private fun pillTopPx(): Int {
+        val surface = engine.openApp ?: Surface.CHROME
+        val contentTop = if (surface == Surface.CHROME && chromeTopPx > 0) chromeTopPx else statusBarPx()
+        return contentTop + ((DetectionConfig.PILL_GAP_DP[surface] ?: 10) * resources.displayMetrics.density).toInt()
+    }
+
+    /** Chrome: bottom of the top controls (address bar), else the url bar's bottom (P64). */
+    private fun refreshChromeTop() {
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != DetectionConfig.CHROME) return
+        val node = root.findAccessibilityNodeInfosByViewId(DetectionConfig.CHROME_TOP_CONTROLS_ID).firstOrNull { it.isVisibleToUser }
+            ?: root.findAccessibilityNodeInfosByViewId(DetectionConfig.CHROME_URL_BAR_ID).firstOrNull() ?: return
+        val r = android.graphics.Rect(); node.getBoundsInScreen(r)
+        if (r.bottom > 0) chromeTopPx = r.bottom
+    }
+
+    private fun statusBarPx(): Int =
+        if (Build.VERSION.SDK_INT >= 30) getSystemService(WindowManager::class.java).maximumWindowMetrics.windowInsets
+            .getInsets(android.view.WindowInsets.Type.statusBars()).top
+        else resources.getIdentifier("status_bar_height", "dimen", "android").takeIf { it != 0 }
+            ?.let(resources::getDimensionPixelSize) ?: (24 * resources.displayMetrics.density).toInt()
 
     private fun todayLimit(): Int = LocalDate.now().toString().let { settings.limits(it).limitOn(it) }
 

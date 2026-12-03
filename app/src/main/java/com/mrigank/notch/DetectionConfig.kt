@@ -74,6 +74,15 @@ object DetectionConfig {
         Regex("""^(?:https?://)?(?:m\.|www\.)?youtube\.com/shorts/([A-Za-z0-9_-]+)"""),
     )
 
+    /**
+     * Chrome's top controls (holds the address bar). The pill sits below its bottom edge (P64). Seen in the window
+     * tree on NP1 / Chrome 158 (M1 logs). Fallback: the url bar's bottom edge.
+     */
+    const val CHROME_TOP_CONTROLS_ID = "$CHROME:id/control_container"
+
+    /** Pill top edge = top of the reel content + this gap, per surface (P64). Apps: content starts below the status bar. */
+    val PILL_GAP_DP = mapOf(Surface.INSTAGRAM to 10, Surface.YOUTUBE to 10, Surface.CHROME to 10)
+
     /** Never treated as "left the viewer". Seen firing window events over the viewer on NP1. */
     val IGNORED_PACKAGES = setOf(
         "com.android.systemui",               // volume dialog, notification shade

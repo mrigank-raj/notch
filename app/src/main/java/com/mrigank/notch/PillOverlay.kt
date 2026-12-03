@@ -21,7 +21,7 @@ import android.widget.FrameLayout
  */
 class PillOverlay(private val service: AccessibilityService) {
 
-    // --- Position and margins: the only values to tune (P57, P59, P63) ---
+    // --- Margins (P59). Position comes from the caller: content top + per-surface gap (P64, DetectionConfig) ---
     private val dp = service.resources.displayMetrics.density
     private val topGap = (6 * dp).toInt()     // transparent room above the pill for the pop and glow; the window sits
                                               // this much above the pill's top edge
@@ -37,6 +37,7 @@ class PillOverlay(private val service: AccessibilityService) {
     private var nudging = false
     private var expanded = false
     private var expandAnim: ValueAnimator? = null
+    private var pillTopPx = 0
 
     private val pill = PillView(service).apply { setOnClickListener { peek() } }
     private val card = PeekCard(service).apply { visibility = View.GONE; setOnClickListener { peek() } }
@@ -60,29 +61,31 @@ class PillOverlay(private val service: AccessibilityService) {
         }
     }
 
-    init {
-        // TEMPORARY (P63): the debug slider moves a visible pill immediately.
-        PillTuning.onChange = { handler.post { if (shown) wm.updateViewLayout(window, params()) } }
-    }
-
     private val hideNow = Runnable {
         handler.removeCallbacks(frame)
         collapseNow()
         if (shown) { wm.removeView(window); shown = false }
     }
 
-    fun show(count: Int, limit: Int) {
+    /** [topPx]: where the pill's top edge goes on screen (content top + gap, P64). */
+    fun show(count: Int, limit: Int, topPx: Int) {
         handler.removeCallbacks(hideNow)
+        val moved = topPx != pillTopPx
+        pillTopPx = topPx
         val mood = moodFor(count, limit)
         val now = SystemClock.uptimeMillis()
         pill.setMood(mood, now); card.setMood(mood, now)
         if (!nudging) pill.count.text = count.toString()
         pill.contentDescription = "Notch: $count reels today. Tap to see details." // spec §8
         if (expanded) card.bind(count, limit)
+        val wasShown = shown
         if (!shown) {
             wm.addView(window, params()); shown = true
             handler.removeCallbacks(frame); handler.post(frame)
-        } else if (count > lastCount && lastCount >= 0 && !nudging && !expanded) {
+        } else if (moved) {
+            wm.updateViewLayout(window, params())
+        }
+        if (wasShown && count > lastCount && lastCount >= 0 && !nudging && !expanded) {
             pop()
         }
         lastCount = count; lastLimit = limit
@@ -91,7 +94,7 @@ class PillOverlay(private val service: AccessibilityService) {
     /** Limit crossed (P13). Temporary until step d replaces it with the limit-crossed card (P55). Caller vibrates. */
     fun nudge(count: Int, limit: Int) {
         collapseNow()
-        show(count, limit)
+        show(count, limit, pillTopPx)
         nudging = true
         pill.count.text = service.getString(R.string.nudge_message, count)
         pop()
@@ -167,8 +170,7 @@ class PillOverlay(private val service: AccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        // Pill top edge = offset from the top of the screen (TOP_OFFSET_DP, tuned via the debug slider for now, P63).
-        y = (PillTuning.offsetDp(service) * dp).toInt() - topGap
+        y = pillTopPx - topGap // the window's top padding (topGap) sits above the pill's top edge
         if (Build.VERSION.SDK_INT >= 28) {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -180,8 +182,6 @@ class PillOverlay(private val service: AccessibilityService) {
         else service.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) }
 
     companion object {
-        /** Pill top edge from the top of the screen. Spec says 3dp; owner is tuning it by eye (P63). */
-        const val TOP_OFFSET_DP = 10
         private const val HIDE_DEBOUNCE_MS = 400L
         private const val POP_MS = 200L
         private const val POP_SCALE = 1.15f
