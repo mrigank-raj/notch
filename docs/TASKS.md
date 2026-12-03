@@ -161,6 +161,16 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 
 **How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes, and those 2 minutes are counted. On day 1 the projections say "Projections unlock after 3 days". Check the numbers against a hand calculation once they unlock.
 
+## M6b: Stats redesign (P69, P70; spec in docs/design/STATS_DESIGN_SPEC.md)
+
+Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots of every state, commit, push, stop for review.
+
+- [x] Storage: quarter-hour counts + per-day limit, DB v2 (E78). Verified recording on NP1 (first quarter row 2026-12-03 16:45)
+- [x] **a) Layout and sections with the new copy** (E79): Today, cost, This week, When and where, footer
+- [ ] **b) Quarter-hour counts in the UI:** danger hour (busiest 2 hours with their share, P70) + 24-hour strip; mood line rules with rotating lines vs this time yesterday
+- [ ] **c) Streak** (per-day limits) **+ week-over-week headline**
+- [ ] **d) Notch-off and before-data-starts states**
+
 ## M7: Broken-detection alert
 
 - [ ] Thresholds in `DetectionConfig` (5 min, 20 settled swipes)

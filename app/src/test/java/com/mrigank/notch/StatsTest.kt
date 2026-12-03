@@ -16,21 +16,22 @@ class StatsTest {
     // --- projections (P16, P17, P23, E21, E22) ---
     @Test fun `2 hours a day gives 730 hours, 46 waking days, 15_2 waking months`() {
         val p = stats((1..7).map { yt(it, 7200) }, (1..7).toList()).projection()!!
-        assertEquals("At this pace: 730 hours a year, about 46 waking days.", p.yearLine)
-        assertEquals("Over 10 years, that's 15.2 waking months of your life.", p.tenYearLine)
-        assertNull(p.basedOn)
+        assertEquals("730 hours", p.hours)
+        assertEquals("That's 46 full days, from wake-up to bedtime, spent on reels.", p.fullDaysLine)
+        assertEquals("In 10 years: 15.2 months of your life. Gone scrolling through someone else's life.", p.tenYearLine)
+        assertEquals("Based on your average of 120 min a day. A \"day\" here means 16 waking hours.", p.basedOn)
     }
 
     @Test fun `locked under 3 ended days, today never counts`() {
         assertNull(stats(listOf(yt(0, 7200), yt(1, 7200), yt(2, 7200)), listOf(0, 1, 2)).projection())
-        assertEquals("Based on 3 days", stats(emptyList(), listOf(0, 1, 2, 3)).projection()!!.basedOn)
+        assertEquals(3, stats(emptyList(), listOf(0, 1, 2, 3)).projection()!!.days)
     }
 
     @Test fun `3 to 6 days average what exists and say so`() {
         val p = stats(listOf(yt(1, 3600), yt(2, 7200), yt(3, 10800)), listOf(1, 2, 3)).projection()!!
         assertEquals(2.0, p.hoursPerDay, 1e-9)
-        assertEquals("Based on 3 days", p.basedOn)
-        assertEquals("Based on 6 days", stats(emptyList(), (1..6).toList()).projection()!!.basedOn)
+        assertEquals("Based on your average of 120 min a day over 3 days. A \"day\" here means 16 waking hours.", p.basedOn)
+        assertEquals(6, stats(emptyList(), (1..6).toList()).projection()!!.days)
     }
 
     @Test fun `7 or more days use the last 7`() {
@@ -135,5 +136,29 @@ class StatsTest {
         timer.viewing(Surface.YOUTUBE, nearMidnight); timer.swipe(nearMidnight + 60_000); timer.stop(nearMidnight + 75_000)
         assertEquals(30, credited["2026-12-10"])
         assertEquals(45, credited["2026-12-11"])
+    }
+
+    // --- redesign (P69, P70) ---
+    @Test fun `chart days carry their own limit and over flag`() {
+        val rows = listOf(yt(1, 60, 52), yt(0, 60, 40))
+        val t = Stats(rows, setOf(day(1), day(0), day(2)), today, "2026-12-04", mapOf(day(1) to 50, day(2) to 30), todayLimit = 45).trend(3)
+        assertEquals(listOf(30, 50, 45), t.map { it.limit })
+        assertEquals(listOf(false, true, false), t.map { it.over })
+    }
+
+    @Test fun `days before data starts are marked, days without a heartbeat are not`() {
+        val t = stats(emptyList(), listOf(0), day(1)).trend(3)
+        assertEquals(listOf(true, false, false), t.map { it.beforeStart })
+        assertEquals(listOf(null, null, 0), t.map { it.count })
+    }
+
+    @Test fun `locked projections count ended heartbeat days`() {
+        assertEquals(2, stats(emptyList(), listOf(0, 1, 2)).qualifyingDays())
+    }
+
+    @Test fun `singular hour and day`() {
+        val p = Projection(7, 1.0 / 365)
+        assertEquals("1 hour", p.hours)
+        assertEquals("That's 0 full days, from wake-up to bedtime, spent on reels.", p.fullDaysLine)
     }
 }

@@ -5,17 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
+import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -24,27 +31,40 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Stats (F6, M6): service-off banner, today, 7/30-day trend for count and time, per-app split, projections.
- * Everything comes from DayStore through [Stats] (L24). Plain Views, no XML. Copy flagged for owner review (E74).
- * "Stats preview" on the debug screen opens this with built-in sample rows, clearly labelled, for design review.
+ * Stats screen, redesign (P69, docs/design/STATS_DESIGN_SPEC.md; Stats4.dc.html). Built in steps: a) layout and copy
+ * (this), b) hourly danger hour + mood line rules, c) streak + week-over-week, d) Notch off / before data starts.
+ * All numbers come from DayStore through [Stats] (L24). Plain Views, no XML.
+ * "Stats preview" on the debug screen shows the same screen with built-in sample cases, one per state, for review.
  */
 class StatsActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var rangeDays = 7 // P15: default 7
+    private var rangeDays = 7     // P15: default 7
+    private var timeMetric = false // Reels / Time pills
+    private var selected = -1      // selected bar; -1 = today
+    private var sampleCase = SampleCase.UNDER
     private lateinit var column: LinearLayout
+    private var eyes: EyesView? = null
+    private var eyesMood = Mood.UNBOTHERED
     private val sample get() = intent.getBooleanExtra(SAMPLE, false)
+    private val density get() = resources.displayMetrics.density
+
+    private val frame = object : Runnable {
+        override fun run() {
+            eyes?.pose = MoodMotion.eyes(eyesMood, SystemClock.uptimeMillis())
+            handler.postDelayed(this, 33)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val pad = (16 * resources.displayMetrics.density).toInt()
         column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(SURFACE)
+            setBackgroundColor(Color.BLACK)
             addView(column)
             setOnApplyWindowInsetsListener { v, insets ->
                 @Suppress("DEPRECATION")
-                v.setPadding(pad, pad + insets.systemWindowInsetTop, pad, pad + insets.systemWindowInsetBottom)
+                v.setPadding(dp(28), dp(8) + insets.systemWindowInsetTop, dp(28), dp(40) + insets.systemWindowInsetBottom)
                 insets
             }
         })
@@ -59,199 +79,375 @@ class StatsActivity : Activity() {
 
     override fun onPause() { super.onPause(); handler.removeCallbacksAndMessages(null) }
 
+    /** System "Remove animations" (P60, E71): static eyes. */
+    private fun reducedMotion() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
     private fun render() {
         val today = LocalDate.now()
-        val stats = if (sample) sampleStats(today)
-        else DayStore.get(this).let { Stats(it.rows(), it.activeDays(), today, DayStore.DATA_STARTS) }
-        column.removeAllViews()
-        column.addView(text("Notch", 24f, PRIMARY, bold = true))
-        if (sample) column.addView(text("Sample data for design review, not your numbers.", 13f, SECONDARY).padTop(4))
-        if (!sample && !NotchAccessibilityService.running) column.addView(serviceOffBanner())
-
-        heading("Today")
+        val stats = if (sample) sampleStats(today, sampleCase) else DayStore.get(this).let {
+            val limit = LimitStore(this).limits(today.toString()).limitOn(today.toString())
+            Stats(it.rows(), it.activeDays(), today, DayStore.DATA_STARTS, it.dayLimits(), limit)
+        }
+        column.removeAllViews(); eyes = null
+        if (sample) column.addView(samplePicker())
+        if (!sample && !NotchAccessibilityService.running) column.addView(serviceOffBanner()) // redesigned in step d
+        column.addView(header(today))
         if (!stats.started) {
-            column.addView(text("Stats start on ${LocalDate.parse(DayStore.DATA_STARTS).format(DAY_LONG)}.", 15f, SECONDARY))
+            column.addView(text("Your stats start on ${LocalDate.parse(DayStore.DATA_STARTS).format(DAY_LONG)}.", 17f, 800, PRIMARY)
+                .padTop(48)) // placeholder until step d
+            footer(stats.todayLimit)
         } else {
-            val split = stats.split(today)
-            val count = split.values.sumOf { it.count }; val seconds = split.values.sumOf { it.seconds }
-            column.addView(text("$count ${if (count == 1) "reel" else "reels"}", 32f, PRIMARY, bold = true))
-            column.addView(text(formatDuration(seconds), 17f, PRIMARY))
-            appRows(split)
+            todaySection(stats, today)
+            divider(); costSection(stats)
+            divider(); weekSection(stats)
+            divider(); whenWhereSection(stats, today)
+            divider(); footer(stats.todayLimit)
         }
+        handler.removeCallbacks(frame)
+        eyes?.let { e -> if (reducedMotion()) e.pose = EyePose.static(eyesMood) else handler.post(frame) }
+    }
 
-        heading("Trend")
-        column.addView(LinearLayout(this).apply {
-            listOf(7, 30).forEach { n ->
-                addView(Button(context).apply {
-                    text = "$n days"; isAllCaps = false
-                    isSelected = n == rangeDays; alpha = if (isSelected) 1f else .45f // the selected range is the bright one
-                    if (isSelected) typeface = Typeface.DEFAULT_BOLD
-                    contentDescription = if (isSelected) "$n days, selected" else "Show $n days"
-                    setOnClickListener { rangeDays = n; render() }
-                })
-            }
-        })
-        val days = stats.trend(rangeDays)
-        column.addView(text("Reels per day", 15f, PRIMARY, bold = true).padTop(8))
-        column.addView(DayBars(this, days, "Reels per day", { it.count }, { "$it" }) { d -> d.count?.let { "$it ${if (it == 1) "reel" else "reels"}" } })
-        column.addView(text("Time per day", 15f, PRIMARY, bold = true).padTop(16))
-        column.addView(DayBars(this, days, "Time per day", { it.seconds?.let(::roundMinutes) }, { "$it min" }) { d -> d.seconds?.let(::formatDuration) })
-        column.addView(text("By app, last $rangeDays days", 15f, PRIMARY, bold = true).padTop(16))
-        appRows(stats.split(today.minusDays(rangeDays - 1L)))
+    // --- sections ---
 
-        heading("Projections")
+    private fun header(today: LocalDate) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(text("Notch", 18f, 900, PRIMARY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text(today.format(DAY_SHORT), 14f, 600, SECONDARY))
+    }
+
+    /** Today: eyes in today's mood, mood line, big count over the limit, bar, minutes (spec §1). */
+    private fun todaySection(stats: Stats, today: LocalDate) {
+        val split = stats.split(today)
+        val count = split.values.sumOf { it.count }; val seconds = split.values.sumOf { it.seconds }
+        val limit = stats.todayLimit; val over = count > limit
+        eyesMood = moodFor(count, limit)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(64), 0, dp(72))
+        }
+        val e = EyesView(this).apply { pose = EyePose.static(eyesMood); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        eyes = e
+        col.addView(e, LinearLayout.LayoutParams(dp(168), dp(92)))
+        // Step a: the mood's tap line (the spec's "no yesterday data" case). Step b adds the comparison rules.
+        col.addView(text(peekLines(count, limit, roundMinutes(seconds)).first, 19f, 800, if (over) RED_TEXT else PRIMARY).apply {
+            gravity = Gravity.CENTER; maxWidth = dp(280); setLineSpacing(0f, 1.3f)
+        }, wrap().apply { topMargin = dp(18) })
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.BOTTOM
+            addView(text("$count", 88f, 900, if (over) RED_TEXT else PRIMARY).apply {
+                letterSpacing = -0.02f; includeFontPadding = false; fontFeatureSettings = "tnum"
+            })
+            addView(text("/ $limit", 26f, 800, DIM).apply { includeFontPadding = false; setPadding(dp(8), 0, 0, dp(10)) })
+            contentDescription = "$count of $limit reels today"
+        }, wrap().apply { topMargin = dp(36) })
+        col.addView(ProgressBarView(this, (count.toFloat() / limit).coerceIn(0f, 1f), if (over) RED else PRIMARY),
+            LinearLayout.LayoutParams(dp(220), dp(6)).apply { topMargin = dp(18) })
+        col.addView(text("reels today · ${roundMinutes(seconds)} min watched", 15f, 600, SECONDARY), wrap().apply { topMargin = dp(18) })
+        column.addView(col)
+    }
+
+    /** "If you keep this up" (spec §2), or the locked state with one segment per qualifying day. */
+    private fun costSection(stats: Stats) {
+        val col = section()
+        col.addView(label("IF YOU KEEP THIS UP"))
         val p = stats.projection()
-        if (p == null) column.addView(text("Projections unlock after 3 days", 15f, SECONDARY))
-        else {
-            column.addView(text(p.yearLine, 17f, PRIMARY))
-            column.addView(text(p.tenYearLine, 17f, PRIMARY).padTop(8))
-            p.basedOn?.let { column.addView(text(it, 13f, SECONDARY).padTop(8)) }
+        if (p == null) {
+            val n = stats.qualifyingDays().coerceAtMost(Stats.PROJECTION_MIN_DAYS)
+            col.addView(text("Your yearly total shows up after 3 days.", 17f, 600, LIGHT).padTop(16))
+            col.addView(LinearLayout(this).apply {
+                repeat(Stats.PROJECTION_MIN_DAYS) { i ->
+                    addView(ProgressBarView(this@StatsActivity, if (i < n) 1f else 0f, PRIMARY, TRACK_LOCKED),
+                        LinearLayout.LayoutParams(0, dp(6), 1f).apply { if (i > 0) marginStart = dp(6) })
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(14) })
+            col.addView(text("$n of 3 days", 12f, 500, TERTIARY).padTop(10))
+        } else {
+            col.addView(text(p.hours, 64f, 900, PRIMARY).apply { letterSpacing = -0.02f; includeFontPadding = false }.padTop(16))
+            col.addView(text("every year", 22f, 800, LIGHT).padTop(4))
+            col.addView(text(p.fullDaysLine, 17f, 500, LIGHT).apply { setLineSpacing(0f, 1.5f) }.padTop(24))
+            col.addView(text(p.tenYearLine, 17f, 700, RED_TEXT).apply { setLineSpacing(0f, 1.5f) }.padTop(12))
+            col.addView(text(p.basedOn, 12f, 500, TERTIARY).apply { setLineSpacing(0f, 1.5f) }.padTop(12))
         }
+        column.addView(col)
+    }
 
-        column.addView(Button(this).apply {
-            text = "Daily limit"; isAllCaps = false
+    /** "This week" / "Last 30 days" (spec §3): range pills, Reels / Time, selected day, one bar chart, legend. */
+    private fun weekSection(stats: Stats) {
+        val days = stats.trend(rangeDays)
+        if (selected !in days.indices) selected = days.lastIndex
+        val col = section()
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label(if (rangeDays == 7) "THIS WEEK" else "LAST 30 DAYS"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(pill("7 days", rangeDays == 7) { rangeDays = 7; selected = -1; render() })
+            addView(pill("30 days", rangeDays == 30) { rangeDays = 30; selected = -1; render() }, wrap().apply { marginStart = dp(4) })
+        })
+        // Step c adds the week-over-week headline here.
+        col.addView(LinearLayout(this).apply {
+            addView(pill("Reels", !timeMetric) { timeMetric = false; render() })
+            addView(pill("Time", timeMetric) { timeMetric = true; render() }, wrap().apply { marginStart = dp(4) })
+        }, wrap().apply { topMargin = dp(26) })
+        val selLine = text(selectedLine(days, selected), 14f, 700, LIGHT)
+        col.addView(selLine, wrap().apply { topMargin = dp(18) })
+        col.addView(WeekChart(this, days, timeMetric, stats.todayLimit, selected) { i ->
+            selected = i; selLine.text = selectedLine(days, i)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)).apply { topMargin = dp(18) })
+        col.addView(text("Red: over your limit · Dashed: Notch was off", 12f, 600, TERTIARY).padTop(18))
+        column.addView(col)
+    }
+
+    private fun selectedLine(days: List<DayTotal>, i: Int): String {
+        val d = days[i]
+        val date = d.date.format(DAY_SHORT) + if (i == days.lastIndex) " (today)" else ""
+        return when {
+            d.beforeStart -> "$date · no data"
+            d.count == null -> "$date · Notch was off"
+            timeMetric -> "$date · ${formatDuration(d.seconds ?: 0)}"
+            else -> "$date · ${reels(d.count)}" + if (d.over) " · ${d.count - d.limit} over" else ""
+        }
+    }
+
+    /** "When and where" (spec §4). Step a: the app rows, range from the week toggle. Step b adds the danger hour. */
+    private fun whenWhereSection(stats: Stats, today: LocalDate) {
+        val col = section()
+        col.addView(label("WHEN AND WHERE"))
+        stats.split(today.minusDays(rangeDays - 1L)).entries.sortedByDescending { it.value.count }.forEachIndexed { i, (s, t) ->
+            col.addView(LinearLayout(this).apply {
+                addView(text(APP_NAMES.getValue(s), 15f, 700, PRIMARY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(text("${reels(t.count)} · ${formatDuration(t.seconds)}", 15f, 600, SECONDARY))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(if (i == 0) 22 else 12)
+            })
+        }
+        column.addView(col)
+    }
+
+    /** "Daily limit: {limit}" outline button and the credits (spec §5). */
+    private fun footer(limit: Int) {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(56), 0, dp(8)) }
+        col.addView(text("Daily limit: $limit", 15f, 700, PRIMARY).apply {
+            gravity = Gravity.CENTER; setPadding(dp(28), 0, dp(28), 0)
+            background = GradientDrawable().apply { cornerRadius = dpf(24f); setStroke(dp(1), Color.parseColor("#333333")) }
+            isClickable = true; isFocusable = true
             setOnClickListener { startActivity(Intent(context, LimitActivity::class.java)) }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(24) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text("Made with ", 13f, 600, TERTIARY))
+            addView(HeartView(this@StatsActivity), LinearLayout.LayoutParams(dp(13), dp(12)))
+            addView(text(" by Mrigank, a recovering scroller.", 13f, 600, TERTIARY))
+            contentDescription = "Made with love by Mrigank, a recovering scroller."
+        }, wrap().apply { topMargin = dp(28) })
+        col.addView(text("Now go outside.", 13f, 600, TERTIARY), wrap().apply { topMargin = dp(4) })
+        column.addView(col)
     }
 
-    /** P39: shown whenever the service isn't running, with a deep link to Accessibility settings. */
+    /** Pre-redesign banner, kept working until step d replaces it ("Notch is asleep"). */
     private fun serviceOffBanner() = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(Color.parseColor("#3A1414")); setPadding(dp(12), dp(8), dp(8), dp(8))
-        addView(text("Notch is off. Reels aren't being counted.", 15f, PRIMARY), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(Button(context).apply {
-            text = "Fix"; isAllCaps = false
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        })
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        addView(text("Notch is off. Reels aren't being counted.", 15f, 600, PRIMARY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(pill("Fix", true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
     }
 
-    /** Per-app split (P18): one row per app, count and time. */
-    private fun appRows(split: Map<Surface, AppTotal>) = split.forEach { (s, t) ->
-        column.addView(LinearLayout(this).apply {
-            addView(text(APP_NAMES.getValue(s), 15f, SECONDARY), LinearLayout.LayoutParams(dp(110), LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(text("${t.count} ${if (t.count == 1) "reel" else "reels"} · ${formatDuration(t.seconds)}", 15f, PRIMARY))
-            setPadding(0, dp(4), 0, 0)
-        })
+    // --- sample preview ---
+
+    private fun samplePicker() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, 0, 0, dp(16))
+        addView(text("Sample data for design review, not your numbers.", 12f, 600, SECONDARY))
+        addView(HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(context).apply {
+                SampleCase.entries.forEachIndexed { i, c ->
+                    addView(pill(c.label, c == sampleCase) { sampleCase = c; selected = -1; render() }, wrap().apply { if (i > 0) marginStart = dp(4) })
+                }
+            })
+        }, wrap().apply { topMargin = dp(8) })
     }
 
-    private fun heading(s: String) = column.addView(text(s, 20f, PRIMARY, bold = true).padTop(28))
-
-    private fun text(s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = s; textSize = sp; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
-    }
-
-    private fun TextView.padTop(dpTop: Int) = apply { setPadding(0, dp(dpTop), 0, 0) }
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    /** Fixed sample rows for the preview: 30 days with a gap before "data starts", one day without a heartbeat, today. */
-    private fun sampleStats(today: LocalDate): Stats {
-        val counts = listOf(41, 63, 38, 0, 55, 72, 48, 30, 66, 51, 44, 39, 58, 61, 35, 47, 0, 52, 49, 37, 33)
-        val rows = mutableListOf<DayRow>(); val active = mutableSetOf<String>()
-        counts.forEachIndexed { i, c ->
-            val back = counts.size - 1 - i
-            if (back == 9) return@forEachIndexed // no heartbeat that day: a gap, not a zero
-            val d = today.minusDays(back.toLong()).toString(); active += d
-            if (c > 0) {
-                rows += DayRow(d, Surface.YOUTUBE, c * 6 / 10, c * 6 / 10 * 31)
-                rows += DayRow(d, Surface.INSTAGRAM, c * 3 / 10, c * 3 / 10 * 26)
-                rows += DayRow(d, Surface.CHROME, c - c * 6 / 10 - c * 3 / 10, (c - c * 6 / 10 - c * 3 / 10) * 22)
+    /**
+     * The design's own sample month (Stats4.dc.html): 30 days, two days with Notch off, the last week 34, 45, off, 52,
+     * 48, 37 and today. Apps split 58 / 30 / 12 %. Every day's limit is 50.
+     */
+    private fun sampleStats(today: LocalDate, case: SampleCase): Stats {
+        val week = listOf(34, 45, null, 52, 48, 37, if (case == SampleCase.OVER) 51 else 33)
+        val weekMin = listOf(16, 21, null, 25, 23, 17, if (case == SampleCase.OVER) 25 else 16)
+        val rows = mutableListOf<DayRow>(); val active = mutableSetOf<String>(); val limits = mutableMapOf<String, Int>()
+        for (i in 0 until 30) {
+            val d = today.minusDays(29L - i).toString()
+            val (r, m) = when {
+                i >= 23 -> week[i - 23] to weekMin[i - 23]
+                i == 9 || i == 15 -> null to null
+                else -> (28 + (i * 17) % 31).let { it to Math.round(it * .48f) }
+            }
+            limits[d] = 50
+            if (r == null || m == null) continue
+            active += d
+            listOf(Surface.YOUTUBE to .58, Surface.CHROME to .30, Surface.INSTAGRAM to .12).forEach { (s, f) ->
+                rows += DayRow(d, s, Math.round(r * f).toInt(), Math.round(m * 60 * f).toInt())
             }
         }
-        return Stats(rows, active, today, today.minusDays(counts.size - 1L).toString())
+        val starts = if (case == SampleCase.LOCKED) today.minusDays(1).toString() else today.minusDays(29).toString()
+        return Stats(rows, active, today, starts, limits, todayLimit = 50)
     }
+
+    enum class SampleCase(val label: String) { UNDER("Under limit"), OVER("Over limit"), LOCKED("Projections locked") }
+
+    // --- small builders ---
+
+    private fun section() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(64), 0, dp(64)) }
+
+    private fun divider() = column.addView(View(this).apply { setBackgroundColor(DIVIDER) },
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+
+    private fun label(s: String) = text(s, 12f, 800, SECONDARY).apply { letterSpacing = .1f }
+
+    /** Spec pill: 30dp tall, white with black text when selected, #161616 with grey text otherwise. */
+    private fun pill(s: String, on: Boolean, onClick: () -> Unit) = text(s, 12f, 800, if (on) Color.BLACK else SECONDARY).apply {
+        gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); minHeight = dp(30)
+        background = GradientDrawable().apply { cornerRadius = dpf(15f); setColor(if (on) Color.WHITE else Color.parseColor("#161616")) }
+        isClickable = true; isFocusable = true; isSelected = on
+        contentDescription = if (on) "$s, selected" else s
+        setOnClickListener { onClick() }
+    }
+
+    private fun text(s: String, sp: Float, weight: Int, color: Int) = TextView(this).apply {
+        text = s; setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); setTextColor(color); typeface = weight(weight)
+    }
+
+    private fun TextView.padTop(v: Int) = apply { setPadding(paddingLeft, dp(v), paddingRight, paddingBottom) }
+    private fun wrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun dp(v: Int) = (v * density).toInt()
+    private fun dpf(v: Float) = v * density
+    private fun reels(n: Int) = "$n ${if (n == 1) "reel" else "reels"}"
 
     companion object {
         const val SAMPLE = "sample"
         private val APP_NAMES = mapOf(Surface.INSTAGRAM to "Instagram", Surface.YOUTUBE to "YouTube", Surface.CHROME to "Chrome")
         private val DAY_LONG = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
-        // Dark surface and text inks; the one bar colour is the reference palette's dark slot 1, validated on #000 (dataviz)
-        const val SURFACE = 0xFF000000.toInt()
-        const val PRIMARY = 0xFFEFEFEF.toInt()
-        const val SECONDARY = 0xFF9C9C9C.toInt()
+        val DAY_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+        // Spec colours: white text, grey inks, red; no blue (P69)
+        const val PRIMARY = 0xFFFFFFFF.toInt()
+        val LIGHT = Color.parseColor("#CFCFCF")
+        val SECONDARY = Color.parseColor("#8A8A8A")
+        val DIM = Color.parseColor("#6A6A6A")
+        val TERTIARY = Color.parseColor("#5E5E5E")
+        val RED = Color.parseColor("#FF453A")
+        val RED_TEXT = Color.parseColor("#FF6B60")
+        val DIVIDER = Color.parseColor("#1E1E1E")
+        val TRACK_LOCKED = Color.parseColor("#2A2A2A")
+
+        fun weight(w: Int): Typeface =
+            if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, w, false)
+            else if (w >= 700) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 }
 
+/** Rounded progress bar: track #222 (or [track]), fill [fraction] in [color]. */
+private class ProgressBarView(context: Context, private val fraction: Float, color: Int, track: Int = Color.parseColor("#222222")) : View(context) {
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = track }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    private val r = RectF()
+    override fun onDraw(c: Canvas) {
+        val rad = height / 2f
+        r.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawRoundRect(r, rad, rad, trackPaint)
+        if (fraction > 0f) { r.right = width * fraction; c.drawRoundRect(r, rad, rad, fillPaint) }
+    }
+}
+
+/** The small red heart in the credits (the spec's SVG path, viewBox 24×22), drawn, not an emoji. */
+private class HeartView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = StatsActivity.RED }
+    private val path = Path().apply {
+        moveTo(12f, 21f); cubicTo(5f, 15.5f, 1f, 12f, 1f, 7f); cubicTo(1f, 3.7f, 3.6f, 1f, 6.8f, 1f)
+        cubicTo(9f, 1f, 10.9f, 2.3f, 12f, 4.1f); cubicTo(13.1f, 2.3f, 15f, 1f, 17.2f, 1f)
+        cubicTo(20.4f, 1f, 23f, 3.7f, 23f, 7f); cubicTo(23f, 12f, 19f, 15.5f, 12f, 21f); close()
+    }
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    override fun onDraw(c: Canvas) { c.save(); c.scale(width / 24f, height / 22f); c.drawPath(path, paint); c.restore() }
+}
+
 /**
- * One series of day bars: thin bars with 4dp rounded tops on a baseline, 2dp gaps, a recessive max line, no legend
- * (the heading names it). Tapping a day selects it and the caption shows its value; the newest day starts selected.
- * Only taps: a drag belongs to the page scroll.
- * The content description lists every day, so the numbers are readable without the chart.
+ * One bar chart (spec §3): light bars, red when over that day's limit, dashed outline for no-data days, a thin dashed
+ * red line at today's limit in Reels mode (OQ-39), non-selected bars dimmed, tap to select (drags scroll the page).
+ * A zero day gets a 4dp stub, so it differs from a no-data day. 30-day view labels every 5th day.
  */
-private class DayBars(
+private class WeekChart(
     context: Context,
     private val days: List<DayTotal>,
-    title: String,
-    private val value: (DayTotal) -> Int?,
-    private val axisLabel: (Int) -> String,
-    private val label: (DayTotal) -> String?,
+    private val time: Boolean,
+    private val limit: Int,
+    private var selected: Int,
+    private val onSelect: (Int) -> Unit,
 ) : View(context) {
     private val dp = resources.displayMetrics.density
-    private var selected = days.lastIndex
-    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#338CED") }
-    private val axis = Paint().apply { color = Color.parseColor("#3A3A3A"); strokeWidth = dp }
-    private val caption = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = StatsActivity.PRIMARY; textSize = 14 * dp }
-    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = StatsActivity.SECONDARY; textSize = 11 * dp }
-    private val smallSelected = Paint(small).apply { color = StatsActivity.PRIMARY; typeface = Typeface.DEFAULT_BOLD }
-    private val r = RectF()
+    private val wide = days.size <= 7
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = dp; color = Color.parseColor("#444444"); pathEffect = DashPathEffect(floatArrayOf(3 * dp, 3 * dp), 0f)
+    }
+    private val limitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = dp; color = StatsActivity.RED_TEXT; pathEffect = DashPathEffect(floatArrayOf(4 * dp, 3 * dp), 0f)
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * dp; textAlign = Paint.Align.CENTER }
+    private val path = Path(); private val r = RectF()
 
     init {
-        contentDescription = "$title. " + days.joinToString(". ") { "${it.date.format(SHORT)}: ${label(it) ?: "no data"}" }
-        minimumHeight = (180 * dp).toInt()
+        contentDescription = days.joinToString(". ") { d ->
+            d.date.format(StatsActivity.DAY_SHORT) + ": " + when {
+                d.count == null -> if (d.beforeStart) "no data" else "Notch was off"
+                time -> formatDuration(d.seconds ?: 0)
+                else -> "${d.count} reels" + if (d.over) ", over the limit" else ""
+            }
+        }
     }
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (180 * dp).toInt())
-
-    private fun slot() = width.toFloat() / days.size
+    private fun value(d: DayTotal): Float? = if (time) d.seconds?.let { it / 60f } else d.count?.toFloat()
 
     override fun onDraw(c: Canvas) {
-        if (days.isEmpty()) return
-        val top = 44 * dp; val base = height - 24 * dp
-        val d = days[selected]
-        c.drawText("${d.date.format(SHORT)} · ${label(d) ?: "no data"}", 0f, 16 * dp, caption)
-        val max = days.mapNotNull(value).maxOrNull() ?: 0
-        if (max > 0) { // one recessive reference line at the max, labelled
-            c.drawLine(0f, top, width.toFloat(), top, axis.apply { alpha = 110 })
-            c.drawText(axisLabel(max), 0f, top - 4 * dp, small)
-            axis.alpha = 255
+        val chartH = 150 * dp; val base = chartH
+        val max = maxOf(days.mapNotNull(::value).maxOrNull() ?: 0f, if (time) 0f else limit.toFloat()).coerceAtLeast(1f) * 1.08f
+        val gap = (if (wide) 12 else 3) * dp
+        val w = (width - gap * (days.size - 1)) / days.size
+        val top = (if (wide) 6 else 2) * dp; val bottom = 2 * dp
+        days.forEachIndexed { i, d ->
+            val x = i * (w + gap)
+            val alpha = if (i == selected) 255 else 115
+            val v = value(d)
+            if (v == null) {
+                r.set(x + dp / 2, base - 54 * dp, x + w - dp / 2, base - dp / 2)
+                off.alpha = alpha; c.drawRoundRect(r, top, top, off)
+            } else {
+                val h = maxOf(4 * dp, v / max * chartH)
+                r.set(x, base - h, x + w, base)
+                path.reset(); path.addRoundRect(r, floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom), Path.Direction.CW)
+                bar.color = if (d.over) StatsActivity.RED else Color.parseColor("#E8E8E8"); bar.alpha = alpha
+                c.drawPath(path, bar)
+            }
+            val label = if (wide) d.date.format(DOW) else if (i % 5 == 4 || i == days.lastIndex) d.date.dayOfMonth.toString() else null
+            if (label != null) {
+                labelPaint.color = if (i == selected) Color.WHITE else StatsActivity.TERTIARY
+                labelPaint.typeface = StatsActivity.weight(if (i == selected) 800 else 500)
+                c.drawText(label, x + w / 2, height - 3 * dp, labelPaint)
+            }
         }
-        c.drawLine(0f, base, width.toFloat(), base, axis)
-        val slot = slot(); val gap = 2 * dp
-        val w = minOf(slot - gap, 28 * dp)
-        days.forEachIndexed { i, day ->
-            val cx = slot * i + slot / 2
-            val v = value(day)
-            if (v != null && v > 0 && max > 0) {
-                val h = (base - top) * v / max
-                val rad = minOf(4 * dp, h, w / 2)
-                r.set(cx - w / 2, base - h, cx + w / 2, base)
-                c.drawRoundRect(r, rad, rad, bar)
-                c.drawRect(r.left, base - h + rad, r.right, base, bar) // square bottom: anchored to the baseline
-            }
-            val showLabel = days.size <= 7 || (days.lastIndex - i) % 7 == 0 || i == selected
-            if (showLabel) {
-                val text = if (days.size <= 7) day.date.format(DOW) else day.date.format(DAY)
-                val p = if (i == selected) smallSelected else small
-                val tw = p.measureText(text)
-                c.drawText(text, (cx - tw / 2).coerceIn(0f, width - tw), height - 6 * dp, p)
-            }
+        if (!time) {
+            val y = base - limit / max * chartH
+            path.reset(); path.moveTo(0f, y); path.lineTo(width.toFloat(), y); c.drawPath(path, limitPaint)
         }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.action == MotionEvent.ACTION_UP) { // a scroll sends CANCEL instead, so only a tap gets here
-            val i = (e.x / slot()).toInt().coerceIn(0, days.lastIndex)
-            if (i != selected) { selected = i; invalidate() }
+            val i = (e.x / (width.toFloat() / days.size)).toInt().coerceIn(0, days.lastIndex)
+            if (i != selected) { selected = i; onSelect(i); invalidate() }
             performClick()
         }
-        return true // keep the gesture so the UP arrives
+        return true
     }
 
     override fun performClick(): Boolean { super.performClick(); return true }
 
-    companion object {
-        private val SHORT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-        private val DOW = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
-        private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-    }
+    private companion object { val DOW: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH) }
 }
