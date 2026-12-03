@@ -142,6 +142,8 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 - [x] **d) Limit-crossed card.** On the phone: limit lowered to 49 in Notch, the next counted reel fired the nudge (log: "NUDGE: limit 49 crossed at 278"); card captured in the debug preview (border, Eye-roll eyes, "You said", "Wow.", full bar). The live card itself closed before the screenshot. Awaiting owner review. Replaces the expanded nudge (P55): opens by itself for 4s, Eye-roll eyes, 2dp white border, full bar, one 300ms vibration; one-nudge rules unchanged. Needs OQ-31
 - [x] **e) Reduced-motion fallback.** Verified on the phone (0 changed pixels with animations removed; animates when restored). Awaiting owner review. System "Remove animations" → static mood poses, no loops (spec §8); content description "Notch: {count} reels today. Tap to see details."
 
+**M5b status:** done, signed off 2026-12-03 (P67).
+
 **M5 on-phone limit tests** (above) are still pending; they'll be re-run with the new pill.
 
 ## M6: Stats screen
