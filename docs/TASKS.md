@@ -175,11 +175,14 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 
 ## M7: Broken-detection alert
 
+**M7 status:** done, signed off 2026-12-03 (P75).
+
 - [x] Thresholds in `DetectionConfig` (5 min, 20 settled swipes)
 - [x] Watch per DETECTION.md §7b (`BrokenWatch`, 7 unit tests; E83)
 - [x] Banner on the home (stats) screen: asleep-style banner, confused eyes, "Send me the details" opens the debug log (P73)
-- [x] At most one notification per day, only if permission was granted (P21). Not yet seen on the phone: needs the permission (owner's call)
-- [ ] Owner's on-phone test (below); OQ-41 (feed browsing false alarms)
+- [x] At most one notification per day, only if permission was granted (P21). Permission granted on NP1 over adb (P74)
+- [x] Real trigger test on a temporary build with a wrong viewer ID (P74): passed after fixing background Instagram events resetting the watch (E84)
+- [ ] Dogfooding task (OQ-41, P74): measure scroll distance per settled swipe for reel swipes vs feed scrolling in the Instagram and YouTube apps; if reel swipes reliably move about a full screen and feed scrolls don't, propose counting only those for the watch
 
 **How to test on the phone:** temporarily put a wrong viewer ID in config, then scroll Reels for 5+ minutes. The banner appears on the home screen and one notification arrives. Trigger it again the same day: no second notification. Restore the correct ID: no banner during normal use.
 

@@ -100,7 +100,7 @@ class StatsActivity : Activity() {
             asleep -> banner("Notch is asleep", "Reels aren't being counted right now.", "Wake up") {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
-            confused -> banner(AlertStore.TITLE, AlertStore.TEXT, "Send me the details") {
+            confused -> banner(AlertStore.TITLE, AlertStore.TEXT, "Send me the details", stacked = true) {
                 startActivity(Intent(this, DebugActivity::class.java)) // the debug log (P73)
             }
             else -> header(today)
@@ -122,9 +122,13 @@ class StatsActivity : Activity() {
         if (reducedMotion()) onStatic?.invoke() else if (onFrame != null) handler.post(frame)
     }
 
-    /** Banner (Stats.dc.html, 2nd phone): title, subline, white button. "Notch is asleep" and "Notch might be confused". */
-    private fun banner(title: String, sub: String, button: String, onClick: () -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL
+    /**
+     * Banner (Stats.dc.html, 2nd phone): title, subline, white button. "Notch is asleep" has the button on the right;
+     * "Notch might be confused" stacks it under the text so the long copy doesn't wrap to four lines (P74).
+     */
+    private fun banner(title: String, sub: String, button: String, stacked: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
+        if (stacked) orientation = LinearLayout.VERTICAL
+        gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL
         setPadding(dp(16), dp(14), dp(14), dp(14))
         background = GradientDrawable().apply {
             cornerRadius = dpf(18f); setColor(Color.parseColor("#3A1210")); setStroke(dpf(1.5f).toInt(), RED)
@@ -133,13 +137,14 @@ class StatsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(text(title, 15f, 800, PRIMARY))
             addView(text(sub, 13f, 500, Color.parseColor("#F0B4AE")), wrap().apply { topMargin = dp(3) })
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, if (stacked) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+           else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(text(button, 15f, 800, Color.BLACK).apply {
             gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0)
             background = GradientDrawable().apply { cornerRadius = dpf(20f); setColor(Color.WHITE) }
             isClickable = true; isFocusable = true
             setOnClickListener { onClick() }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginStart = dp(12) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { if (stacked) topMargin = dp(12) else marginStart = dp(12) })
     }
 
     /** Confused eyes (P73): looking around, mismatched brows. */

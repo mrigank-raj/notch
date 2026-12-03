@@ -17,13 +17,20 @@ import android.os.Build
  */
 class BrokenWatch(private val windowMs: Long, private val minSwipes: Int) {
     private var pkg: String? = null
+    /** The app whose visit is being watched, or null. */
+    val app: String? get() = pkg
     private var since = 0L
     private var swipes = 0
 
-    /** The front app is [p] (an Instagram/YouTube package), or null = anything else, including screen off. */
-    fun foreground(p: String?, now: Long) {
-        if (p != pkg) { pkg = p; since = now; swipes = 0 }
+    /** The front app is [p] (an Instagram/YouTube package), or null = anything else, including screen off. True = window restarted. */
+    fun foreground(p: String?, now: Long): Boolean {
+        if (p == pkg) return false
+        pkg = p; since = now; swipes = 0
+        return true
     }
+
+    /** For the debug log: "{swipes} swipes, {age}s". */
+    fun tally(now: Long) = "$swipes swipes, ${(now - since) / 1000}s" 
 
     fun counted(now: Long) { since = now; swipes = 0 }
 
@@ -39,7 +46,7 @@ class BrokenWatch(private val windowMs: Long, private val minSwipes: Int) {
 
 /**
  * Alert state in the settings file (E15): the banner shows while today's alert is active; the next counted reel
- * clears it (detection works again). The notification goes out at most once per date (P5), and only with
+ * clears it and removes the notification if it's still showing (detection works again). The notification goes out at most once per date (P5), and only with
  * permission (P21; asked in onboarding, E25).
  */
 class AlertStore(context: Context) {
@@ -48,7 +55,12 @@ class AlertStore(context: Context) {
 
     fun active(today: String) = prefs.getString(ALERT_DATE, null) == today
 
-    fun clear() { if (prefs.contains(ALERT_DATE)) prefs.edit().remove(ALERT_DATE).apply() }
+    /** Detection works again: drop the banner and take back a notification that's still showing. */
+    fun clear() {
+        if (!prefs.contains(ALERT_DATE)) return
+        prefs.edit().remove(ALERT_DATE).apply()
+        app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    }
 
     /** Raise today's alert; returns true if a notification was posted. */
     fun raise(today: String): Boolean {

@@ -4,9 +4,13 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
+M8 onboarding (`docs/ONBOARDING_PLAN.md`):
+
 | # | Question | Options | Recommended |
 |---|---|---|---|
-| OQ-41 | The M7 watch counts any settled scroll burst in the Instagram or YouTube app (P5, P9, E17). It can't tell reels from other scrolling, so 5+ minutes of browsing the YouTube home feed, search results or the Instagram feed (20+ scrolls, no reels) also fires "Notch might be confused". After an app update the reel viewer's ID is exactly what we can no longer recognise, so we can't require it. | (a) Keep as specified; accept false alarms while browsing feeds (at most one notification a day; the banner clears on the next counted reel). (b) Count only swipes that move about a full screen at once (reel swipes snap a whole page; feed scrolls usually move less). Needs on-device measurement of both before I'd trust it. (c) Keep (a) for now and measure (b) during dogfooding. | (c) |
+| OQ-42 | Battery step: how to ask. | (a) Open Android's battery optimisation list; the user finds Notch and picks "Don't optimise" (no new permission, several taps). (b) Add the `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission so one tap shows a system "Let Notch run in background?" dialog. Fine for a sideloaded app (Play limits it, but Notch isn't on Play). | (b) |
+| OQ-43 | Your phone already has Notch set up. After the M8 install, should onboarding show once on your phone? | (a) Skip it on your phone (mark it done because Notch is already on and a limit is set). (b) Show it once so you can review it; steps 3, 4 and 6 skip themselves because they're already done. | (b), plus a debug "Show onboarding" button for later reviews |
+| OQ-44 | The restricted-settings step can only be seen on a fresh sideloaded install. On your phone that means uninstalling Notch, which **deletes all its data** (counts, limits, history from 4 Dec). Also UNVERIFIED: whether "Allow restricted settings" appears in the ⋮ menu before the user has tried to turn the service on once (the screen 3 copy covers both cases). | (a) Test it on another Android 13+ phone. (b) Test it on your phone now, today (3 Dec), before real data starts, and set Notch up again after. (c) Don't test the restricted step; rely on the copy covering both cases. | (b) if today works, else (a) |
 
 
 ## Later (v2)
@@ -58,3 +62,4 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 | OQ-38 | A day's limit | The limit in force when the day ended (P70). | Product | 2026-12-03 |
 | OQ-39 | Limit line with varying limits | One line at today's limit; bars red against their own day's limit (P70). | Product | 2026-12-03 |
 | OQ-40 | Special states | Before data starts also shows the footer; Notch off dims only Today (P70). | Product | 2026-12-03 |
+| OQ-41 | M7 false alarms from feed browsing | (c) accept for now; measure the full-screen-swipe idea during dogfooding (P74). | Product | 2026-12-03 |

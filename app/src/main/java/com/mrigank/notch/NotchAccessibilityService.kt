@@ -44,7 +44,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private lateinit var timer: SessionTimer
     private lateinit var alerts: AlertStore
     private val watch = BrokenWatch(DetectionConfig.BROKEN_WINDOW_MS, DetectionConfig.BROKEN_MIN_SWIPES) // M7
-    private var anyScroll = false // any scroll from the Instagram/YouTube app since the last settle (M7, E17)
+    private var anyScroll: String? = null // the front Instagram/YouTube app that scrolled since the last settle (M7, E17)
     private var todayTotal = 0     // pill number: today's total across surfaces (P3)
     // Screen on/off only TRIGGER an update; the pill reads the real state each time (E56). USER_PRESENT
     // was not delivered reliably on NP1, so unlocking is picked up via the window-list change it causes.
@@ -59,8 +59,11 @@ class NotchAccessibilityService : AccessibilityService() {
         burstMaxJump = 0; anySwipeScroll = false
         settlePkg?.let { observeApp(it, jump) }
         // M7: every settled scroll burst is a swipe for the watch, whatever view sent it (an update may have renamed the viewer)
-        if (anyScroll) settlePkg?.let { if (watch.swipe(it, SystemClock.elapsedRealtime())) brokenAlert() }
-        anyScroll = false
+        anyScroll?.let {
+            val now = SystemClock.elapsedRealtime()
+            if (watch.swipe(it, now)) brokenAlert() else DebugLog.add("watch: ${watch.tally(now)}")
+        }
+        anyScroll = null
     }
     private val recheck = Runnable { settlePkg?.let { observeApp(it, false) } }
 
@@ -86,7 +89,7 @@ class NotchAccessibilityService : AccessibilityService() {
         // Window list changed (e.g. Home pressed: on Android 15 System UI runs that transition). Re-check the front app.
         if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             if (engine.viewerOpen) checkLeft()
-            else frontApp()?.let { if (it !in WATCHED) watch.foreground(null, SystemClock.elapsedRealtime()) } // M7: left the app
+            else frontApp()?.let { if (it !in WATCHED) watchAway("front app is ${label(it)}") } // M7: left the app
             updatePill(); return
         }
         val pkg = e.packageName?.toString() ?: return
@@ -104,7 +107,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
         when (pkg) {
             DetectionConfig.CHROME -> {
-                watch.foreground(null, SystemClock.elapsedRealtime()) // the watch covers the apps only (E15)
+                watchAway("chrome event") // the watch covers the apps only (E15)
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                     closeApp("chrome in front")
                     readUrlBar()?.let(engine::chromeUrl)
@@ -115,10 +118,13 @@ class NotchAccessibilityService : AccessibilityService() {
                 }
             }
             else -> { // Instagram / YouTube app
-                watch.foreground(pkg, SystemClock.elapsedRealtime())
+                // M7: only the app actually in front counts. Instagram sends events from the background too, and those
+                // restarted the YouTube window before it reached 5 minutes (found on NP1, E84).
+                val inFront = pkg == watch.app || frontApp() == pkg
+                if (inFront && watch.foreground(pkg, SystemClock.elapsedRealtime())) DebugLog.add("watch: start (${label(pkg)})")
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) engine.leftChrome()
                 if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-                    anyScroll = true
+                    if (inFront) anyScroll = pkg
                     if (srcId in DetectionConfig.IG_REELS_VIEWER_IDS && e.toIndex >= 0) igIndex = e.toIndex
                     if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId in DetectionConfig.IG_REELS_VIEWER_IDS) {
                         anySwipeScroll = true
@@ -145,7 +151,7 @@ class NotchAccessibilityService : AccessibilityService() {
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val surface = engine.openApp ?: Surface.CHROME.takeIf { engine.chromeOpen }
         val now = System.currentTimeMillis()
-        if (!usable) watch.foreground(null, SystemClock.elapsedRealtime()) // screen off or locked ends the visit (M7)
+        if (!usable) watchAway("screen off or locked") // ends the visit (M7)
         if (usable && surface != null) {
             timer.viewing(surface, now)
             pill.show(todayTotal, todayLimit(), pillTopPx())
@@ -206,12 +212,15 @@ class NotchAccessibilityService : AccessibilityService() {
         }
         closeApp("other app in front")
         engine.leftChrome()
-        watch.foreground(null, SystemClock.elapsedRealtime())
+        watchAway("other app in front")
         updatePill()
     }
 
     /** Debug label for a package: target apps by name, anything else just "other" (E24: no other apps' names). */
-    private fun label(pkg: String?) = when (pkg) { null -> "none"; in DetectionConfig.TARGET_PACKAGES -> pkg.substringAfterLast('.'); else -> "other" }
+    private fun label(pkg: String?) = when (pkg) {
+        null -> "none"; DetectionConfig.INSTAGRAM -> "instagram"; DetectionConfig.YOUTUBE -> "youtube"; DetectionConfig.CHROME -> "chrome"
+        else -> "other"
+    }
 
     /** Package of the ACTIVE application window, or null if none is active (needs flagRetrieveInteractiveWindows). */
     private fun frontApp(): String? =
@@ -242,6 +251,11 @@ class NotchAccessibilityService : AccessibilityService() {
             vibrate()
             DebugLog.add("NUDGE: limit $limit crossed at $todayTotal")
         }
+    }
+
+    /** M7 watch: the visit ended; logged only when it actually restarts the window. */
+    private fun watchAway(why: String) {
+        if (watch.foreground(null, SystemClock.elapsedRealtime())) DebugLog.add("watch: stop ($why)")
     }
 
     /** M7: 5+ min, 20+ settled swipes, no count. Banner flag for today; notification at most once a day (P5, P21). */
