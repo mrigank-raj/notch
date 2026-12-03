@@ -4,18 +4,7 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-Stats redesign (P69, `docs/design/STATS_DESIGN_SPEC.md`). Each has my recommended default; I'll build with it unless you say otherwise.
-
-| # | Question | Options | Recommended |
-|---|---|---|---|
-| OQ-33 | "Most of it happens between {start} and {end}." A 2-hour window rarely holds most of the day's reels (in the design's own sample it's about 28%), so "most" would usually be false (L24). Also: what to show when the last 7 days have no reels? | (a) Keep the line only when the window really holds over half, else another line. (b) Always say "Your busiest hours: {start} to {end}." (c) Keep as written. No data: hide the headline and show the empty strip. | (b), and hide the headline with no data |
-| OQ-34 | "{then} by this time yesterday" with hour-by-hour counts: the current hour is partly done, so yesterday's matching figure has to be estimated inside that hour. | (a) Hourly counts; count yesterday's current hour in proportion to the minutes passed (off by at most part of one hour). (b) Store quarter-hour counts instead (still counts only, 96 numbers a day); the strip adds them up into hours; the estimate shrinks to at most 15 minutes. (c) Compare whole hours only (yesterday up to the start of this hour). | (b) |
-| OQ-35 | P16 says projections built on 3–6 days show "Based on N days". The new footnote, "Based on your average of {N} min a day. …", drops it. | (a) Drop it. (b) Add "over {N} days" for 3–6 days: "Based on your average of 20 min a day over 4 days." | (b) |
-| OQ-36 | Week-over-week headline details. "2 weeks of data" = ? Does "this week" include today (partly done)? Which comparison shows in the 30-day view? What if the change rounds to 0%? | Defaults: at least 3 days with data in each 7-day window; ended days only (today excluded, as with projections); the same 7-vs-7 headline in both views; 0% shows "About the same as last week" with no arrow. | The defaults |
-| OQ-37 | Streak edge cases. Day 1 (no finished day yet): "0 days" + "Streak's gone…" would be wrong. Which limit goes in "under {limit} in a row" when limits vary? Days before DATA_STARTS in the 7 dots? | Defaults: day 1 shows "0 days" / "under {limit} in a row"; subtitle uses today's limit; days before DATA_STARTS draw like "Notch was off" (dashed, no effect on the streak), as in E73. | The defaults |
-| OQ-38 | The limit can change during a day (lowering applies now, today-only raise). Which value is "that day's limit" for the streak and the red bars? | (a) The limit in force when the day ended (a today-only raise counts). (b) The lowest limit set that day. | (a) |
-| OQ-39 | Reels chart: the dashed red limit line when limits differ between days. | (a) One line at today's limit; each bar is red against its own day's limit. (b) A short line segment per bar at that day's limit. | (a) |
-| OQ-40 | What else shows in the two special states? Before data starts: the reference shows only the header, eyes, text and the locked cost section. Notch off: only Today is dimmed in the reference. | Defaults: before data starts also shows the footer ("Daily limit" button and credits) so the limit can still be set; Notch off shows the rest of the screen normally, with only Today dimmed. | The defaults |
+None right now.
 
 
 ## Later (v2)
@@ -59,3 +48,11 @@ Stats redesign (P69, `docs/design/STATS_DESIGN_SPEC.md`). Each has my recommende
 | OQ-30 | Pill position | Status bar, Dynamic Island style; supersedes P51 (P57). | Product | 2026-12-03 |
 | OQ-31 | `{min}` before time tracking | Hide only the minutes part until M6 (P58). | Product | 2026-12-03 |
 | OQ-32 | Touch margin | Acceptable; known limitation (P59). | Product | 2026-12-03 |
+| OQ-33 | Busiest-hours headline | Show the share: "Your busiest hours: {start} to {end}, {p}% of your reels." Hidden when the last 7 days have no reels (P70). | Product | 2026-12-03 |
+| OQ-34 | "By this time yesterday" granularity | Quarter-hour counts (P70). | Product | 2026-12-03 |
+| OQ-35 | "Based on N days" in the new footnote | Add "over {N} days" for 3–6 days (P70). | Product | 2026-12-03 |
+| OQ-36 | Week-over-week details | ≥3 data days in each 7-day window; ended days only; same headline in 30-day view; 0% = "About the same as last week", no arrow (P70). | Product | 2026-12-03 |
+| OQ-37 | Streak edge cases | Day 1 "0 days / under {limit} in a row"; subtitle uses today's limit; days before DATA_STARTS dashed (P70). | Product | 2026-12-03 |
+| OQ-38 | A day's limit | The limit in force when the day ended (P70). | Product | 2026-12-03 |
+| OQ-39 | Limit line with varying limits | One line at today's limit; bars red against their own day's limit (P70). | Product | 2026-12-03 |
+| OQ-40 | Special states | Before data starts also shows the footer; Notch off dims only Today (P70). | Product | 2026-12-03 |

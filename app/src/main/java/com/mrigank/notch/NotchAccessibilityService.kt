@@ -210,8 +210,10 @@ class NotchAccessibilityService : AccessibilityService() {
     }
 
     private fun onCount(surface: Surface) {
-        val today = LocalDate.now().toString()
+        val now = java.time.LocalDateTime.now() // one clock read: date and quarter always agree at midnight (E9)
+        val today = now.toLocalDate().toString()
         store.increment(today, surface)
+        store.incrementQuarter(today, (now.hour * 60 + now.minute) / 15) // P70
         todayTotal = store.counts(today).values.sum()
         DebugLog.add("COUNT +1 ${surface.key} (today: $todayTotal)")
         timer.swipe(System.currentTimeMillis()) // a new reel is a swipe (Chrome has no scroll signal)
@@ -270,6 +272,7 @@ class NotchAccessibilityService : AccessibilityService() {
         val today = LocalDate.now().toString()
         if (today != lastActiveDate) { // new day (or service start): heartbeat + pill total from storage
             store.markActive(today); lastActiveDate = today
+            store.setDayLimit(today, todayLimit()) // the day's limit, rewritten on every change (P70)
             todayTotal = store.counts(today).values.sum()
         }
     }

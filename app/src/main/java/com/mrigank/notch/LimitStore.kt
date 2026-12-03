@@ -4,6 +4,7 @@ import android.content.Context
 
 /** SharedPreferences storage for the limit (E18) and today's nudges (E23). Excluded from backup (E26). */
 class LimitStore(context: Context) {
+    private val days = DayStore.get(context)
     private val prefs = context.applicationContext.getSharedPreferences("notch_settings", Context.MODE_PRIVATE)
 
     fun limits(date: String): LimitState = LimitState(
@@ -19,6 +20,7 @@ class LimitStore(context: Context) {
         .putInt(PENDING, s.pending ?: 0).putString(PENDING_FROM, s.pendingFrom)
         .putInt(RAISE, s.todayRaise ?: 0).putString(RAISE_DATE, s.todayRaiseDate)
         .apply()
+        .also { java.time.LocalDate.now().toString().let { d -> days.setDayLimit(d, s.limitOn(d)) } } // per-day limit (P70)
 
     /** Limit values already nudged on [date] (resets at midnight, E9). */
     fun nudged(date: String): Set<Int> =
