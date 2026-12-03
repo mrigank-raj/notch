@@ -28,6 +28,9 @@ object DetectionConfig {
     /** Viewer time pauses after this long with no swipe; the time up to the pause counts (L22, P4). */
     const val SESSION_IDLE_MS = 120_000L
 
+    /** Very faint haptic tick when the pill's mood changes (P81). Owner is judging it in daily use: false switches it off. */
+    const val HAPTIC_MOOD_TICK = true
+
     /** Broken-detection alert (P5, P9): this long in the Instagram/YouTube app with this many settled swipes and no count. */
     const val BROKEN_WINDOW_MS = 5 * 60_000L
     const val BROKEN_MIN_SWIPES = 20

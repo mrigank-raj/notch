@@ -31,9 +31,11 @@ class LimitActivity : StyledActivity() {
     private var ring: CountdownRing? = null
     private var waitAction: ArrowAction? = null
 
+    private var waitHapticDone = false
     private val tick = object : Runnable {
         override fun run() {
             val left = secondsLeft()
+            if (left == 0 && !waitHapticDone) { waitHapticDone = true; waitAction?.let(Haptics::tick) } // the wait is over (P81)
             ring?.secondsLeft = left
             waitAction?.set(if (left > 0) "Wait ${left}s" else "I still want more", "Leave this screen and the timer starts over.", enabled = left == 0)
             if (left > 0) handler.postDelayed(this, 250)
@@ -97,7 +99,11 @@ class LimitActivity : StyledActivity() {
         spacer()
         column.addView(ArrowAction(this).apply {
             set("Save")
-            setOnClickListener { save() }
+            setOnClickListener { v ->
+                val s0 = state() // P81: CONFIRM when lowering, a plain click when raising, nothing when unchanged
+                if (picked < s0.standing) Haptics.confirm(v) else if (picked != (s0.pending ?: s0.standing)) Haptics.click(v)
+                save()
+            }
         }, lp(top = 24, width = ViewGroup.LayoutParams.MATCH_PARENT))
         if (todayLimit < LimitRules.MAX) {
             hairline(26)
@@ -126,7 +132,7 @@ class LimitActivity : StyledActivity() {
     /** "Really?" with a 30 s ring; the action unlocks when it runs out. */
     private fun waitScreen() {
         peek(EyePose(lidL = .6f, lidR = .05f, browLY = 3f, browLRot = 10f, browRY = -8f, browRRot = -13f)) { t -> MoodMotion.eyes(Mood.REALLY, t) }
-        waitEndsAt = SystemClock.elapsedRealtime() + LimitRules.RAISE_WAIT_MS
+        waitEndsAt = SystemClock.elapsedRealtime() + LimitRules.RAISE_WAIT_MS; waitHapticDone = false
         topBar(onBack = { mode = Mode.LIMIT; render() })
         headline("Really?", sp = 64f, topDp = 150)
         body("Sit with it for 30 seconds. If you still want more after that, I'll let you.", topDp = 14)
@@ -181,6 +187,7 @@ class LimitActivity : StyledActivity() {
         action.setOnClickListener {
             if (!LimitRules.phraseOk(phrase.text.toString()) || raiseTo <= todayLimit) return@setOnClickListener
             store.save(state().raiseToday(raiseTo, today()))
+            Haptics.thud(this) // the raise is applied (P81)
             finish()
         }
         column.addView(action, lp(top = 24, width = ViewGroup.LayoutParams.MATCH_PARENT))

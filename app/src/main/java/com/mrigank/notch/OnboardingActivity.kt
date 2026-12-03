@@ -41,7 +41,7 @@ class OnboardingActivity : StyledActivity() {
 
     private val poll = object : Runnable { // 3/3: wait for the pill
         override fun run() {
-            if (!preview && step() == OnboardingStep.TEST && pillSeen()) { go(OnboardingStep.DONE); render() }
+            if (!preview && step() == OnboardingStep.TEST && pillSeen()) { go(OnboardingStep.DONE); render(); Haptics.success(this@OnboardingActivity) }
             handler.postDelayed(this, 1000)
         }
     }
@@ -63,7 +63,7 @@ class OnboardingActivity : StyledActivity() {
                     OnboardingStep.BLOCKED -> go(s)
                     else -> {}
                 }
-            OnboardingStep.TEST -> if (pillSeen()) go(OnboardingStep.DONE)
+            OnboardingStep.TEST -> if (pillSeen()) { go(OnboardingStep.DONE); Haptics.success(this) } // "There you are." (P81)
             else -> {}
         }
         render()
@@ -119,6 +119,7 @@ class OnboardingActivity : StyledActivity() {
         }, lp(top = 18, width = ViewGroup.LayoutParams.MATCH_PARENT))
         spacer()
         action("Lock it in", "I'll tell you the real number tomorrow.") {
+            Haptics.confirm(column) // P81
             if (!preview) prefs.edit().putInt(GUESS, guess).apply()
             advance(OnboardingStep.HOOK)
         }
@@ -177,7 +178,7 @@ class OnboardingActivity : StyledActivity() {
         } else {
             column.addView(underlined("I don't see it") { showHelp = true; render() }, lp(top = 18))
         }
-        if (preview) column.addView(underlined("Next screen (preview)") { advance(OnboardingStep.TEST) }, lp(top = 4))
+        if (preview) column.addView(underlined("Next screen (preview)") { advance(OnboardingStep.TEST); Haptics.success(this) }, lp(top = 4))
     }
 
     /** Done: default limit with Change, and tomorrow's payoff. */

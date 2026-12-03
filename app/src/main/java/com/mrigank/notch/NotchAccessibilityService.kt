@@ -253,7 +253,7 @@ class NotchAccessibilityService : AccessibilityService() {
         if (shouldNudge(todayTotal, limit, settings.nudged(today))) {
             settings.addNudged(today, limit)
             pill.nudge(todayTotal, limit)
-            vibrate()
+            Haptics.limitCrossed(this) // "thud-thud" (P81, replaces P13's 300 ms buzz)
             DebugLog.add("NUDGE: limit $limit crossed at $todayTotal")
         }
     }
@@ -295,13 +295,6 @@ class NotchAccessibilityService : AccessibilityService() {
             ?.let(resources::getDimensionPixelSize) ?: (24 * resources.displayMetrics.density).toInt()
 
     private fun todayLimit(): Int = LocalDate.now().toString().let { settings.limits(it).limitOn(it) }
-
-    /** One short vibration for the nudge (P13). */
-    private fun vibrate() {
-        val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
-        else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
-        v.vibrate(VibrationEffect.createOneShot(LimitRules.NUDGE_VIBRATE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
 
     /** Full display height in px (portrait). Page-jump threshold is a fraction of it (P42). */
     private fun screenHeightPx(): Int =

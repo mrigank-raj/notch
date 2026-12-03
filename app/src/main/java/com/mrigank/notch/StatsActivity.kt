@@ -312,8 +312,8 @@ class StatsActivity : Activity() {
         col.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(label(if (rangeDays == 7) "THIS WEEK" else "LAST 30 DAYS"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(pill("7 days", rangeDays == 7) { rangeDays = 7; selected = -1; render() })
-            addView(pill("30 days", rangeDays == 30) { rangeDays = 30; selected = -1; render() }, wrap().apply { marginStart = dp(4) })
+            addView(pill("7 days", rangeDays == 7) { if (rangeDays != 7) Haptics.click(it); rangeDays = 7; selected = -1; render() })
+            addView(pill("30 days", rangeDays == 30) { if (rangeDays != 30) Haptics.click(it); rangeDays = 30; selected = -1; render() }, wrap().apply { marginStart = dp(4) })
         })
         val w = stats.weekOverWeek()
         if (w == null) col.addView(text("Your week fills in day by day. From next week, I'll tell you if you're doing better.", 15f, 600, SECONDARY)
@@ -330,8 +330,8 @@ class StatsActivity : Activity() {
             }, wrap().apply { topMargin = dp(18) })
         }
         col.addView(LinearLayout(this).apply {
-            addView(pill("Reels", !timeMetric) { timeMetric = false; render() })
-            addView(pill("Time", timeMetric) { timeMetric = true; render() }, wrap().apply { marginStart = dp(4) })
+            addView(pill("Reels", !timeMetric) { if (timeMetric) Haptics.click(it); timeMetric = false; render() })
+            addView(pill("Time", timeMetric) { if (!timeMetric) Haptics.click(it); timeMetric = true; render() }, wrap().apply { marginStart = dp(4) })
         }, wrap().apply { topMargin = dp(26) })
         val selLine = text(selectedLine(days, selected), 14f, 700, LIGHT)
         col.addView(selLine, wrap().apply { topMargin = dp(18) })
@@ -571,12 +571,12 @@ class StatsActivity : Activity() {
     private fun label(s: String) = text(s, 12f, 800, SECONDARY).apply { letterSpacing = .1f }
 
     /** Spec pill: 30dp tall, white with black text when selected, #161616 with grey text otherwise. */
-    private fun pill(s: String, on: Boolean, onClick: () -> Unit) = text(s, 12f, 800, if (on) Color.BLACK else SECONDARY).apply {
+    private fun pill(s: String, on: Boolean, onClick: (View) -> Unit) = text(s, 12f, 800, if (on) Color.BLACK else SECONDARY).apply {
         gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); minHeight = dp(30)
         background = GradientDrawable().apply { cornerRadius = dpf(15f); setColor(if (on) Color.WHITE else Color.parseColor("#161616")) }
         isClickable = true; isFocusable = true; isSelected = on
         contentDescription = if (on) "$s, selected" else s
-        setOnClickListener { onClick() }
+        setOnClickListener { onClick(it) }
     }
 
     private fun text(s: String, sp: Float, weight: Int, color: Int) = TextView(this).apply {
@@ -797,13 +797,30 @@ private class WeekChart(
         }
     }
 
+    private var downX = 0f; private var downY = 0f; private var sliding = false
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+
+    /**
+     * Tap a day, or slide sideways across days (P81: a light tick per day). A vertical drag stays a page scroll:
+     * the scroll view takes it (CANCEL) unless the finger first moved sideways.
+     */
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_UP) { // a scroll sends CANCEL instead, so only a tap gets here
-            val i = (e.x / (width.toFloat() / days.size)).toInt().coerceIn(0, days.lastIndex)
-            if (i != selected) { selected = i; onSelect(i); invalidate() }
-            performClick()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; sliding = false }
+            MotionEvent.ACTION_MOVE -> {
+                if (!sliding && kotlin.math.abs(e.x - downX) > slop && kotlin.math.abs(e.x - downX) > kotlin.math.abs(e.y - downY)) {
+                    sliding = true; parent.requestDisallowInterceptTouchEvent(true)
+                }
+                if (sliding) select(e.x)
+            }
+            MotionEvent.ACTION_UP -> { if (!sliding) select(e.x); performClick() }
         }
         return true
+    }
+
+    private fun select(x: Float) {
+        val i = (x / (width.toFloat() / days.size)).toInt().coerceIn(0, days.lastIndex)
+        if (i != selected) { selected = i; onSelect(i); invalidate(); Haptics.tick(this) }
     }
 
     override fun performClick(): Boolean { super.performClick(); return true }

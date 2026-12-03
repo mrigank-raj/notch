@@ -321,13 +321,10 @@ class RulerPicker(context: Context, private val min: Int, private val max: Int, 
         invalidate()
     }
 
-    private fun haptic(v: Int) {
-        val kind = when {
-            v == min || v == max -> if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS
-            v % 50 == 0 -> if (Build.VERSION.SDK_INT >= 27) android.view.HapticFeedbackConstants.KEYBOARD_PRESS else android.view.HapticFeedbackConstants.VIRTUAL_KEY
-            else -> android.view.HapticFeedbackConstants.CLOCK_TICK
-        }
-        performHapticFeedback(kind) // honours the system touch-feedback setting
+    private fun haptic(v: Int) = when { // P80, via the one Haptics helper (P81)
+        v == min || v == max -> Haptics.edge(this)
+        v % 50 == 0 -> Haptics.firm(this)
+        else -> Haptics.tick(this)
     }
 
     /** Set from code (e.g. TalkBack): jump straight there. */

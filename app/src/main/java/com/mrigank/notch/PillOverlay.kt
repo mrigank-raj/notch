@@ -33,6 +33,7 @@ class PillOverlay(private val service: AccessibilityService, private val minutes
     private val handler = Handler(Looper.getMainLooper())
     private var shown = false
     private var lastCount = -1
+    private var lastMood: Mood? = null
     private var lastLimit = LimitRules.DEFAULT
     private var nudging = false
     private var expanded = false
@@ -94,6 +95,8 @@ class PillOverlay(private val service: AccessibilityService, private val minutes
         pillTopPx = topPx
         val mood = moodFor(count, limit)
         val now = SystemClock.uptimeMillis()
+        if (shown && lastMood != null && mood != lastMood) Haptics.moodTick(pill) // very faint (P81; DetectionConfig.HAPTIC_MOOD_TICK)
+        lastMood = mood
         pill.setMood(mood, now)
         if (!nudging) card.setMood(mood, now) // the limit-crossed card keeps its Eye-roll eyes
         pill.count.text = count.toString()
@@ -142,6 +145,7 @@ class PillOverlay(private val service: AccessibilityService, private val minutes
         handler.removeCallbacks(collapse)
         if (!expanded) {
             expanded = true
+            Haptics.click(pill) // tap-to-peek opens (P81)
             card.bind(lastCount, lastLimit, minutesToday())
             if (reducedMotion()) card.showStatic() else card.tick(SystemClock.uptimeMillis())
             pill.visibility = View.GONE; card.visibility = View.VISIBLE
