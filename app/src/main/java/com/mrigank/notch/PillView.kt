@@ -129,11 +129,16 @@ class PillView(context: Context) : LinearLayout(context) {
         addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = (10 * dp).toInt() })
     }
 
-    /** Static pose (preview, reduced motion): the mood's most expressive moment, no island motion (P61). */
+    /** Static pose (preview, reduced motion): the mood's most expressive moment, no island motion (P61, P67). */
     fun show(n: Int, m: Mood) {
         count.text = n.toString(); mood = m
-        eyes.pose = EyePose.static(m)
-        setIsland(IslandPose())
+        showStatic()
+    }
+
+    /** No motion: static eyes, island at rest, Angry keeps a steady red ring so the mood still reads (P67). */
+    fun showStatic() {
+        eyes.pose = EyePose.static(mood)
+        setIsland(IslandPose(glow = if (mood == Mood.ANGRY) STEADY_GLOW else 0f))
     }
 
     /** Set the mood for animation; loops restart from 0 when it changes (like a CSS class change). */
@@ -165,6 +170,8 @@ class PillView(context: Context) : LinearLayout(context) {
 
     companion object {
         const val HEIGHT_DP = 40
+        /** Angry ring opacity when nothing may move (spec §4 peak is 0.9). */
+        const val STEADY_GLOW = .9f
         private val GLOW_RED = Color.parseColor("#FF3B30")
     }
 }
@@ -247,7 +254,16 @@ class PeekCard(context: Context) : LinearLayout(context) {
     fun tick(nowMs: Long) {
         val t = nowMs - moodStart
         eyes.pose = MoodMotion.eyes(mood, t)
-        val i = MoodMotion.island(mood, t)
+        applyIsland(MoodMotion.island(mood, t))
+    }
+
+    /** No motion (P67): static eyes, card at rest, steady ring in Angry. */
+    fun showStatic() {
+        eyes.pose = EyePose.static(mood)
+        applyIsland(IslandPose(glow = if (mood == Mood.ANGRY) PillView.STEADY_GLOW else 0f))
+    }
+
+    private fun applyIsland(i: IslandPose) {
         translationX = i.tx * dp; translationY = i.ty * dp
         scaleX = i.scaleX; scaleY = i.scaleY; rotation = i.rotation
         if (i.glow != glow) { glow = i.glow; invalidate() }

@@ -38,6 +38,7 @@ class PillOverlay(private val service: AccessibilityService) {
     private var expanded = false
     private var expandAnim: ValueAnimator? = null
     private var pillTopPx = 0
+    private var animating = false // the frame loop is running
 
     private val pill = PillView(service).apply { setOnClickListener { peek() } }
     private val card = PeekCard(service).apply { visibility = View.GONE; setOnClickListener { peek() } }
@@ -61,8 +62,26 @@ class PillOverlay(private val service: AccessibilityService) {
         }
     }
 
+    /**
+     * System "Remove animations" sets the animator duration scale to 0: static poses, no loops, no pop, instant cards
+     * (spec §8, P60, P67). Read from the setting itself: ValueAnimator.areAnimatorsEnabled() didn't update in this
+     * service process when the setting changed (E71).
+     */
+    private fun reducedMotion() =
+        android.provider.Settings.Global.getFloat(service.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+    /** Start or stop the frame loop to match the current motion setting; re-read on every update. */
+    private fun syncMotion() {
+        if (reducedMotion()) {
+            if (animating) { handler.removeCallbacks(frame); animating = false }
+            pill.showStatic(); card.showStatic()
+        } else if (!animating) {
+            animating = true; handler.removeCallbacks(frame); handler.post(frame)
+        }
+    }
+
     private val hideNow = Runnable {
-        handler.removeCallbacks(frame)
+        handler.removeCallbacks(frame); animating = false
         handler.removeCallbacks(endNudge); nudging = false
         collapseNow()
         if (shown) { wm.removeView(window); shown = false }
@@ -83,10 +102,10 @@ class PillOverlay(private val service: AccessibilityService) {
         val wasShown = shown
         if (!shown) {
             wm.addView(window, params()); shown = true
-            handler.removeCallbacks(frame); handler.post(frame)
         } else if (moved) {
             wm.updateViewLayout(window, params())
         }
+        syncMotion()
         if (wasShown && count > lastCount && lastCount >= 0 && !nudging && !expanded) {
             pop()
         }
@@ -104,7 +123,7 @@ class PillOverlay(private val service: AccessibilityService) {
         expanded = true
         card.bindLimitCrossed(count, limit)
         card.setMood(Mood.EYE_ROLL, SystemClock.uptimeMillis())
-        card.tick(SystemClock.uptimeMillis())
+        if (reducedMotion()) card.showStatic() else card.tick(SystemClock.uptimeMillis())
         pill.visibility = View.GONE; card.visibility = View.VISIBLE
         springOpen()
         handler.removeCallbacks(endNudge)
@@ -124,7 +143,7 @@ class PillOverlay(private val service: AccessibilityService) {
         if (!expanded) {
             expanded = true
             card.bind(lastCount, lastLimit)
-            card.tick(SystemClock.uptimeMillis())
+            if (reducedMotion()) card.showStatic() else card.tick(SystemClock.uptimeMillis())
             pill.visibility = View.GONE; card.visibility = View.VISIBLE
             springOpen()
         }
@@ -146,6 +165,7 @@ class PillOverlay(private val service: AccessibilityService) {
     private fun springOpen() {
         expandAnim?.cancel()
         popLayer.animate().cancel()
+        if (reducedMotion()) { popLayer.scaleX = 1f; popLayer.scaleY = 1f; popLayer.alpha = 1f; return } // instant (P60)
         expandAnim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = EXPAND_MS
             interpolator = null // the tracks carry the easing
@@ -167,6 +187,7 @@ class PillOverlay(private val service: AccessibilityService) {
 
     /** Count went up: scale up ~15% and back over ~200 ms (P47, kept by spec §4). */
     private fun pop() {
+        if (reducedMotion()) return // no pop with "Remove animations" (P60)
         popLayer.animate().cancel()
         popLayer.pivotX = popLayer.width / 2f; popLayer.pivotY = 0f
         popLayer.animate().scaleX(POP_SCALE).scaleY(POP_SCALE).setDuration(POP_MS / 2).withEndAction {

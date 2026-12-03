@@ -37,6 +37,12 @@ class DayStore private constructor(context: Context) : SQLiteOpenHelper(context,
         }
 
     companion object {
+        /**
+         * Stats, trends and projections ignore every row (counts, time, heartbeat days) dated before this (P65).
+         * Earlier rows are test data and the partial 2026-12-03. The live pill count for today is unaffected.
+         */
+        const val DATA_STARTS = "2026-12-04"
+
         @Volatile private var instance: DayStore? = null
         fun get(context: Context): DayStore =
             instance ?: synchronized(this) { instance ?: DayStore(context.applicationContext).also { instance = it } }

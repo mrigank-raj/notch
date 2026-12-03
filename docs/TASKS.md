@@ -11,7 +11,7 @@ One milestone at a time. Each one ends with on-phone testing and your sign-off b
 - Never run `uiautomator dump` while counting is being tested: it disconnects Notch's accessibility service for 2–10s.
 - Drive the phone only when you've confirmed you're not using it.
 - Before every tap, verify the intended app is in front; otherwise stop (E58, standing rule P49).
-- In YouTube (and any app with its own limit/wellbeing screens), tap controls only after finding them by label in a screen dump; stop if a limit sheet such as "Ignore for the day" is showing (E69). Screenshots: top strip only unless the full screen is needed and checked to be non-personal.
+- In every app, tap controls only after finding them by label in a screen dump; never tap fixed coordinates; stop if an unexpected sheet or dialog (e.g. YouTube's "Ignore for the day") is showing (E69, P66). Screenshots: top strip only unless the full screen is needed and checked to be non-personal.
 - Lock rotation to portrait during scripted runs and restore the owner's setting on exit, even on failure.
 
 ## M1: Logging service + debug screen
@@ -140,12 +140,13 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 - [x] ~~Pill offset slider (P63)~~ replaced by P64: pill ~10dp below where the reel content starts (below the status bar in the apps, below Chrome's address bar); per-surface gaps in config; slider removed
 - [x] **c) Tap to peek.** Verified over Wi-Fi: tapping the Angry pill opened the card ("249. Put. It. Down." / "199 over" / red bar, red ring) and it collapsed after 1.5s (test-logs/m5b/c_peek.png). Awaiting owner review. Pill takes taps (P56); 380ms spring open, card per spec §5 with mood line, details, progress bar; 1.5s; tap again restarts. Minutes omitted until M6 (P58); margin accepted (P59)
 - [x] **d) Limit-crossed card.** On the phone: limit lowered to 49 in Notch, the next counted reel fired the nudge (log: "NUDGE: limit 49 crossed at 278"); card captured in the debug preview (border, Eye-roll eyes, "You said", "Wow.", full bar). The live card itself closed before the screenshot. Awaiting owner review. Replaces the expanded nudge (P55): opens by itself for 4s, Eye-roll eyes, 2dp white border, full bar, one 300ms vibration; one-nudge rules unchanged. Needs OQ-31
-- [ ] **e) Reduced-motion fallback.** System "Remove animations" → static mood poses, no loops (spec §8); content description "Notch: {count} reels today. Tap to see details."
+- [x] **e) Reduced-motion fallback.** Verified on the phone (0 changed pixels with animations removed; animates when restored). Awaiting owner review. System "Remove animations" → static mood poses, no loops (spec §8); content description "Notch: {count} reels today. Tap to see details."
 
 **M5 on-phone limit tests** (above) are still pending; they'll be re-run with the new pill.
 
 ## M6: Stats screen
 
+- [ ] Stats, trends and projections read only rows dated on or after `DayStore.DATA_STARTS` (2026-12-04), heartbeat days included (P65)
 - [ ] Session timer (screen off, idle, viewer close)
 - [ ] Time per day per surface in `DayStore`
 - [ ] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range
