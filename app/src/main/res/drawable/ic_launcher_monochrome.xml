@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon monochrome layer for themed icons (P80). Converted by hand from docs/design/icon/ (direction A, "side-eye"); 108x108 viewport, art inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="37" android:scaleX="0.75" android:scaleY="0.75">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M11.19,22.44 A13,15 0 1,0 36.81,22.44 Z M23.5,28.5 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M43.19,22.44 A13,15 0 1,0 68.81,22.44 Z M55.5,28.5 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M13,7 Q24,2 35,6" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M45,2 Q56,-3 67,3" />
+    </group>
+</vector>

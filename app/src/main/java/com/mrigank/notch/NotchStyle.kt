@@ -223,8 +223,11 @@ private class ArrowCircle(context: Context) : View(context) {
 }
 
 /**
- * Ruler picker (spec): tick marks under the big number, a white centre marker, the window's ends labelled. Tap the
- * left or right half for -/+[step]; drag to move by a step per tick pair. Accessibility: scroll actions change it.
+ * Ruler dial (P80): the ticks and their labels scroll under the finger while the white centre marker stays fixed.
+ * Drag or fling (with momentum), then it snaps to the nearest step of 5. Haptics: a light tick per step, a firmer one on
+ * multiples of 50, a distinct bump at the ends; performHapticFeedback follows the system's touch-feedback setting.
+ * Tapping the left / right half still moves -/+5, and TalkBack can increment / decrement (scroll actions).
+ * Scale: the visible width spans 100 units; a tick every 2.5, a taller one every 10, a label every 50.
  */
 class RulerPicker(context: Context, private val min: Int, private val max: Int, start: Int, private val onChange: (Int) -> Unit) : View(context) {
     var value = start.coerceIn(min, max); private set
@@ -233,50 +236,102 @@ class RulerPicker(context: Context, private val min: Int, private val max: Int, 
         set(v) { field = v; updateDescription() }
     private val step = 5
     private val dp = resources.displayMetrics.density
+    private var pos = value.toFloat()                 // the value under the centre marker, in units (not yet snapped)
+    private val scroller = android.widget.OverScroller(context)
+    private var tracker: android.view.VelocityTracker? = null
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f; private var downPos = 0f; private var dragging = false
     private val tick = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * dp; color = Brand.GREY_LABEL; typeface = StatsActivity.weight(600) }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * dp; color = Brand.GREY_LABEL; typeface = StatsActivity.weight(600); textAlign = Paint.Align.CENTER }
     private val r = RectF()
-    private var downX = 0f; private var dragged = false; private var dragStart = 0
 
-    init { isFocusable = true; updateDescription() }
+    init { isFocusable = true; isHapticFeedbackEnabled = true; updateDescription() }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (56 * dp).toInt())
 
+    private fun ppu() = width / 100f // pixels per unit
+
     override fun onDraw(c: Canvas) {
-        val n = 41; val gap = (width - 2 * dp) / (n - 1)
-        for (i in 0 until n) {
-            val centre = i == 20; val major = i % 4 == 0
-            val w = if (centre) 3 * dp else 2 * dp
-            val h = (if (centre) 30 else if (major) 18 else 10) * dp
-            tick.color = if (centre) Color.WHITE else if (major) Color.parseColor("#555555") else Color.parseColor("#333333")
-            val x = i * gap + dp
-            r.set(x - w / 2, 30 * dp - h, x + w / 2, 30 * dp); c.drawRoundRect(r, dp, dp, tick)
+        val centre = width / 2f; val ppu = ppu()
+        var u = kotlin.math.floor((pos - 52) / 2.5f) * 2.5f
+        while (u <= pos + 52) {
+            if (u >= min - 0.01f && u <= max + 0.01f) {
+                val x = centre + (u - pos) * ppu
+                val major = abs(u % 10f) < 0.01f
+                val h = (if (major) 18 else 10) * dp
+                tick.color = if (major) Color.parseColor("#555555") else Color.parseColor("#333333")
+                r.set(x - dp, 30 * dp - h, x + dp, 30 * dp); c.drawRoundRect(r, dp, dp, tick)
+                if (abs(u % 50f) < 0.01f) c.drawText(u.roundToInt().toString(), x, 50 * dp, label)
+            }
+            u += 2.5f
         }
-        val lo = maxOf(min, value - 50).toString(); val hi = minOf(max, value + 50).toString()
-        c.drawText(lo, 0f, 38 * dp + 12 * dp, label)
-        c.drawText(hi, width - label.measureText(hi), 38 * dp + 12 * dp, label)
+        tick.color = Color.WHITE // the fixed centre marker
+        r.set(centre - 1.5f * dp, 0f, centre + 1.5f * dp, 30 * dp); c.drawRoundRect(r, dp, dp, tick)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.action) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; dragged = false; dragStart = value; parent.requestDisallowInterceptTouchEvent(true) }
-            MotionEvent.ACTION_MOVE -> {
-                val perStep = width / 20f
-                if (abs(e.x - downX) > perStep / 2) dragged = true
-                if (dragged) set(dragStart + ((e.x - downX) / perStep).roundToInt() * step)
+        if (tracker == null) tracker = android.view.VelocityTracker.obtain()
+        tracker!!.addMovement(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                scroller.forceFinished(true); downX = e.x; downPos = pos; dragging = false
+                parent.requestDisallowInterceptTouchEvent(true)
             }
-            MotionEvent.ACTION_UP -> { if (!dragged) set(value + if (e.x < width / 2f) -step else step); performClick() }
+            MotionEvent.ACTION_MOVE -> {
+                if (!dragging && abs(e.x - downX) > slop) dragging = true
+                if (dragging) moveTo(downPos - (e.x - downX) / ppu()) // finger left = higher, like a physical dial
+            }
+            MotionEvent.ACTION_UP -> {
+                if (dragging) {
+                    tracker!!.computeCurrentVelocity(1000)
+                    val vx = -tracker!!.xVelocity
+                    val ppu = ppu()
+                    scroller.fling((pos * ppu).roundToInt(), 0, vx.roundToInt(), 0, (min * ppu).roundToInt(), (max * ppu).roundToInt(), 0, 0)
+                    postInvalidateOnAnimation()
+                } else { animateTo(value + if (e.x < width / 2f) -step else step); performClick() }
+                dragging = false // lets computeScroll snap once the fling ends
+                tracker?.recycle(); tracker = null
+            }
+            MotionEvent.ACTION_CANCEL -> { tracker?.recycle(); tracker = null; snap() }
         }
         return true
     }
 
+    override fun computeScroll() {
+        if (scroller.computeScrollOffset()) { moveTo(scroller.currX / ppu()); postInvalidateOnAnimation() }
+        else if (!dragging && abs(pos - value) > 0.01f) snap()
+    }
+
     override fun performClick(): Boolean { super.performClick(); return true }
 
-    fun set(v: Int) {
-        val nv = v.coerceIn(min, max)
-        if (nv == value) return
-        value = nv; invalidate(); updateDescription(); onChange(nv)
+    private fun snap() = animateTo(value)
+
+    private fun animateTo(v: Int) {
+        val ppu = ppu(); val target = v.coerceIn(min, max)
+        scroller.forceFinished(true)
+        scroller.startScroll((pos * ppu).roundToInt(), 0, ((target - pos) * ppu).roundToInt(), 0, 180)
+        postInvalidateOnAnimation()
     }
+
+    /** Move the dial; when the nearest step changes, report it and give the haptic tick. */
+    private fun moveTo(p: Float) {
+        pos = p.coerceIn(min.toFloat(), max.toFloat())
+        val stepped = ((pos / step).roundToInt() * step).coerceIn(min, max)
+        if (stepped != value) { value = stepped; haptic(stepped); updateDescription(); onChange(stepped) }
+        invalidate()
+    }
+
+    private fun haptic(v: Int) {
+        val kind = when {
+            v == min || v == max -> if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS
+            v % 50 == 0 -> if (Build.VERSION.SDK_INT >= 27) android.view.HapticFeedbackConstants.KEYBOARD_PRESS else android.view.HapticFeedbackConstants.VIRTUAL_KEY
+            else -> android.view.HapticFeedbackConstants.CLOCK_TICK
+        }
+        performHapticFeedback(kind) // honours the system touch-feedback setting
+    }
+
+    /** Set from code (e.g. TalkBack): jump straight there. */
+    fun set(v: Int) { scroller.forceFinished(true); moveTo(v.coerceIn(min, max).toFloat()) }
 
     private fun updateDescription() { contentDescription = describe(value) + ". Tap the left side for less, the right side for more." }
 

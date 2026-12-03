@@ -4,9 +4,7 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-| # | Question | Options | Recommended |
-|---|---|---|---|
-| OQ-45 | How should Notch be shared, given Play Protect blocks installs from a file manager (E86)? | (a) A short guide to turn off "Scan apps with Play Protect" for the install, then back on. (b) Publish through a store. (c) Owner-only for now. | Owner's call; not blocking |
+None right now.
 
 
 ## Later (v2)
@@ -69,3 +67,4 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 | OQ-50 | Asked-later cards placement | Under the header, above Today, at most two, order battery / guess / notifications; "Not now" / "Got it" dismiss (P78). | Product | 2026-12-03 |
 | OQ-51 | Chart legend wording | Names only the dashed kinds in view (P78). | Product | 2026-12-03 |
 | OQ-52 | "I don't see it" help | "Check that Notch is on in Accessibility." + underlined "Open settings" (P78). | Product | 2026-12-03 |
+| OQ-45 | How to share Notch | (c) owner-only for v1; Play Store closed testing later as its own phase (P80). | Product | 2026-12-03 |

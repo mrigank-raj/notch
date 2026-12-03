@@ -199,11 +199,22 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.
 
-## M8b: Onboarding, limit screen and day-one stats redesign (P77, P78; spec docs/design/ONBOARDING_LIMIT_DAYONE_SPEC.md)
+## M8b: Onboarding, limit screen and day-one stats redesign
+
+- [x] Dial ruler with fling, snap and haptics; adaptive app icon (P80, E92)
+ (P77, P78; spec docs/design/ONBOARDING_LIMIT_DAYONE_SPEC.md)
 
 - [x] **a) Shared style pieces + daily limit screen + raise-today flow** (E89); default limit 100; Bricolage Grotesque bundled with its licence
 - [x] **b) Onboarding** (3 screens + blocked + done), debug "Show onboarding" + "Onboarding preview" (E90); replaces the P76 flow
 - [x] **c) Day-one stats** (projection from day one, full-day average, guess reveal, streak/week/chart/when-and-where day-one wording) **+ asked-later cards** (battery, notifications, guess) (E91)
+
+## Future (not v1): Play Store closed testing (P80, OQ-45)
+
+A separate phase after v1, when Notch goes beyond the owner's phone.
+- [ ] Play Console app, closed-testing track, testers list
+- [ ] Play's accessibility-service declaration and review (why Notch needs it, the prominent disclosure)
+- [ ] Battery step: switch from the one-tap dialog to the battery settings list (OQ-42 option a)
+- [ ] Re-check onboarding's restricted-settings screen for Play installs (Play installs aren't restricted)
 
 ## Release checklist (before sharing any APK)
 
