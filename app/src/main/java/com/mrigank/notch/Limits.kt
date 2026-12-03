@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /** Daily-limit product rules (P2, P10-P14, E18-E20, E23). Pure Kotlin: unit-tested on the PC. */
 object LimitRules {
-    const val DEFAULT = 50          // P10
+    const val DEFAULT = 100         // new users (P77; was 50, P10)
     const val MIN = 5
     const val MAX = 500
     const val RAISE_WAIT_MS = 30_000L   // P11

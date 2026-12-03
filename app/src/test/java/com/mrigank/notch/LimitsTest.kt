@@ -25,7 +25,6 @@ class LimitsTest {
     @Test fun `limits outside 5 to 500 are rejected`() {
         assertFalse(LimitRules.inRange(4)); assertTrue(LimitRules.inRange(5))
         assertTrue(LimitRules.inRange(500)); assertFalse(LimitRules.inRange(501))
-        assertEquals(50, LimitState().limitOn(d1))
     }
 
     // --- moods (P54, spec §2) ---
@@ -47,9 +46,9 @@ class LimitsTest {
         assertEquals(Mood.UNBOTHERED, moodFor(0, 5))
     }
 
-    @Test fun `owner report - 382 reels with the default limit 50 is way over, and the nudge is due`() {
-        val limit = LimitState().limitOn(d1)                        // default, nothing saved yet
-        assertEquals(50, limit)
+    @Test fun `owner report - 382 reels with the default limit is way over, and the nudge is due`() {
+        val limit = LimitState().limitOn(d1)                        // default, nothing saved yet (100 since P77)
+        assertEquals(100, limit)
         assertEquals(Mood.ANGRY, moodFor(382, limit))
         assertTrue(shouldNudge(383, limit, emptySet()))
     }
@@ -116,5 +115,10 @@ class LimitsTest {
 
     @Test fun `limit-crossed card copy matches the spec with minutes`() {
         assertEquals("51. You said 50." to "Wow. About 23 min today.", limitCrossedLines(51, 50, 23))
+    }
+
+    @Test fun `new users start at 100 reels a day`() {
+        assertEquals(100, LimitRules.DEFAULT)
+        assertEquals(100, LimitState().limitOn("2026-12-04"))
     }
 }

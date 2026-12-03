@@ -199,6 +199,12 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.
 
+## M8b: Onboarding, limit screen and day-one stats redesign (P77, P78; spec docs/design/ONBOARDING_LIMIT_DAYONE_SPEC.md)
+
+- [x] **a) Shared style pieces + daily limit screen + raise-today flow** (E89); default limit 100; Bricolage Grotesque bundled with its licence
+- [ ] **b) Onboarding** (3 screens + blocked + done), debug "Show onboarding"; replaces the P76 flow
+- [ ] **c) Day-one stats** (projection from day one, full-day average, guess reveal, streak/week/chart/when-and-where day-one wording) **+ asked-later cards** (battery, notifications, guess)
+
 ## Release checklist (before sharing any APK)
 
 Run this for every APK that leaves your phone, whatever the milestone.
@@ -212,4 +218,5 @@ Run this for every APK that leaves your phone, whatever the milestone.
 - [ ] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
 - [x] ~~Remove the temporary "Pill offset" slider~~ Removed (P64).
 - [ ] If Notch is ever published on Google Play: replace the one-tap battery dialog (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) with opening the battery optimisation list (OQ-42 option a), since Play restricts that permission (P76).
+- [ ] Bundled font licence: `assets/licenses/BricolageGrotesque-OFL.txt` is in the APK, unchanged (SIL OFL 1.1 requires it with the font) (P78).
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.
