@@ -14,7 +14,8 @@ import android.view.View
  * never on each counted reel, scrolling, ordinary buttons, or cards and banners appearing.
  * Single taps use the system's haptic constants through View.performHapticFeedback, which follows the phone's
  * touch-feedback setting. The two patterns (double-tap success, heavy thud) use the vibrator and check that setting
- * themselves. The limit-crossed "thud-thud" is an alert (P13), not touch feedback, so it plays regardless.
+ * themselves. The limit-crossed "thud-thud" is an alert (P13), not touch feedback: it ignores the touch-feedback setting
+ * but plays as a notification vibration, so silent mode and Do Not Disturb mute it (P82).
  */
 object Haptics {
     // --- single taps (system constants) ---
@@ -36,8 +37,17 @@ object Haptics {
     fun success(c: Context) { if (touchFeedbackOn(c)) play(c, Pattern.SUCCESS) }
     /** One heavy thud: a today-only raise was applied. */
     fun thud(c: Context) { if (touchFeedbackOn(c)) play(c, Pattern.THUD) }
-    /** Limit crossed (P13, replaces the 300 ms buzz): a short "thud-thud". An alert, so not gated by touch feedback. */
-    fun limitCrossed(c: Context) = play(c, Pattern.THUD_THUD)
+    /**
+     * Limit crossed (P13, replaces the 300 ms buzz): a short "thud-thud". Not gated by touch feedback, but muted in
+     * silent mode and Do Not Disturb (P82): checked here, and tagged as a notification vibration so the system agrees.
+     */
+    fun limitCrossed(c: Context) {
+        val ringer = c.getSystemService(android.media.AudioManager::class.java).ringerMode
+        val dnd = c.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter
+        if (ringer == android.media.AudioManager.RINGER_MODE_SILENT) return
+        if (dnd != android.app.NotificationManager.INTERRUPTION_FILTER_ALL && dnd != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN) return
+        play(c, Pattern.THUD_THUD, alert = true)
+    }
 
     private enum class Pattern { SUCCESS, THUD, THUD_THUD }
 
@@ -49,9 +59,15 @@ object Haptics {
         else @Suppress("DEPRECATION") c.getSystemService(Vibrator::class.java)
 
     /** Rich primitives where the phone supports them (Android 11+), else a short waveform with the same rhythm. */
-    private fun play(c: Context, p: Pattern) {
+    private fun play(c: Context, p: Pattern, alert: Boolean = false) {
         val v = vibrator(c)
         if (!v.hasVibrator()) return
+        fun go(e: VibrationEffect) = when {
+            !alert -> v.vibrate(e)
+            Build.VERSION.SDK_INT >= 33 -> v.vibrate(e, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_NOTIFICATION))
+            else -> @Suppress("DEPRECATION") v.vibrate(e, android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             val heavy = VibrationEffect.Composition.PRIMITIVE_THUD
             val light = VibrationEffect.Composition.PRIMITIVE_CLICK
@@ -63,10 +79,10 @@ object Haptics {
                     Pattern.THUD -> comp.addPrimitive(heavy, 1f)
                     Pattern.THUD_THUD -> comp.addPrimitive(heavy, 1f).addPrimitive(heavy, 1f, 120)
                 }
-                v.vibrate(comp.compose()); return
+                go(comp.compose()); return
             }
         }
-        v.vibrate(when (p) {
+        go(when (p) {
             Pattern.SUCCESS -> VibrationEffect.createWaveform(longArrayOf(0, 18, 90, 24), intArrayOf(0, 140, 0, 220), -1)
             Pattern.THUD -> VibrationEffect.createOneShot(45, 255)
             Pattern.THUD_THUD -> VibrationEffect.createWaveform(longArrayOf(0, 45, 110, 45), intArrayOf(0, 255, 0, 255), -1)
