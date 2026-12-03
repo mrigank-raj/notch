@@ -369,7 +369,7 @@ class NotchAccessibilityService : AccessibilityService() {
         var visited = 0
         while (stack.isNotEmpty() && visited++ < MAX_NODES) {
             val n = stack.removeLast()
-            n.viewIdResourceName?.let { ids += it }
+            n.viewIdResourceName?.let { ids += LONG_NUMBER.replace(it, "#") } // web IDs can hold reel numbers (P34): masked
             n.className?.toString()?.substringAfterLast('.')?.let { if (classes.size < 40) classes += it }
             listOf(n.text, n.contentDescription).forEach { t -> DOMAIN.find(t?.toString() ?: "")?.let { domains += it.value.lowercase() } }
             for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let(stack::addLast)
@@ -388,7 +388,7 @@ class NotchAccessibilityService : AccessibilityService() {
         var visited = 0
         while (stack.isNotEmpty() && visited++ < MAX_NODES) {
             val node = stack.removeLast()
-            node.viewIdResourceName?.let { ids += it.removePrefix("$pkg:id/") }
+            node.viewIdResourceName?.let { ids += LONG_NUMBER.replace(it.removePrefix("$pkg:id/"), "#") } // web IDs can hold reel numbers (P34)
             for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let(stack::addLast)
         }
         return if (ids.isEmpty()) "(no view IDs)" else ids.joinToString(", ")
@@ -411,5 +411,6 @@ class NotchAccessibilityService : AccessibilityService() {
         private const val MAX_NODES = 3000             // guard against huge trees
         private val DOMAIN = Regex("(instagram|youtube)[.]com", RegexOption.IGNORE_CASE)
         private val DOMAIN_WORD = Regex("instagram|youtube", RegexOption.IGNORE_CASE)
+        private val LONG_NUMBER = Regex("[0-9]{6,}")
     }
 }
