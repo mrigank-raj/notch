@@ -194,7 +194,7 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 - [x] Launcher goes to onboarding the first time, then stats. Debug screen opens by long-pressing the title (E12); debug "Show onboarding"
 - [x] Skip steps that don't apply (E11, P21); unit tests for the plan, the blocked detour and the limit picker
 - [x] Fresh install test on the owner's phone (P76, OQ-44; E86, E87): all 6 steps passed, v2 tables back, DATA_STARTS still 2026-12-04. Install from Files was blocked by Play Protect (OQ-45), so the laptop installed it and the "Android blocked it?" screen wasn't exercised
-- [ ] "Android blocked it?" screen on a real restricted install (needs OQ-45's route, or a phone without the Play Protect block)
+- [x] "Android blocked me." screen on a real restricted install (E94)
 - [ ] Owner review and sign-off
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.
@@ -220,15 +220,15 @@ A separate phase after v1, when Notch goes beyond the owner's phone.
 
 Run this for every APK that leaves your phone, whatever the milestone.
 
-- [ ] Read the accessibility description (`app/src/main/res/values/strings.xml`, `a11y_description`) sentence by sentence and confirm each one is true **of this build** (P25). Check in particular:
+- [x] Read the accessibility description (`app/src/main/res/values/strings.xml`, `a11y_description`) sentence by sentence and confirm each one is true **of this build** (P25). Check in particular:
   - "counts … in Instagram, YouTube and Chrome": are all three surfaces built? (Chrome arrives in M3)
   - "shows your count at the top of the screen": is the pill built? (M4)
   - "does not read your messages": does the code read text only where E24 allows?
   - "collect personal data": does the debug log record which apps are opened (removed in M2)? Are channel handles, titles and reel IDs kept **only in memory** (at most the last identity or its hash), and never in the database, files, logcat or the debug log? Only counts and times stored (P34).
   - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest (expected permissions: `VIBRATE`, `POST_NOTIFICATIONS` (E83), `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (E85)); `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
-- [ ] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
+- [x] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
 - [x] ~~Remove the temporary "Pill offset" slider~~ Removed (P64).
 - [ ] If Notch is ever published on Google Play: replace the one-tap battery dialog (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) with opening the battery optimisation list (OQ-42 option a), since Play restricts that permission (P76).
-- [ ] Bundled font licence: `assets/licenses/BricolageGrotesque-OFL.txt` is in the APK, unchanged (SIL OFL 1.1 requires it with the font) (P78).
-- [ ] **Last step before sharing any APK:** one full fresh-install onboarding run on the owner's phone: uninstall, install the APK, go through the real flow end to end (guess saved, 2/3 moves on by itself, 3/3 detects the pill, done screen) (P79).
-- [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.
+- [x] Bundled font licence: `assets/licenses/BricolageGrotesque-OFL.txt` is in the APK, unchanged (SIL OFL 1.1 requires it with the font) (P78).
+- [x] **Last step before sharing any APK:** one full fresh-install onboarding run on the owner's phone: uninstall, install the APK, go through the real flow end to end (guess saved, 2/3 moves on by itself, 3/3 detects the pill, done screen) (P79).
+- [x] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.
