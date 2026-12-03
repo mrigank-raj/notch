@@ -91,3 +91,6 @@ fun peekLines(count: Int, limit: Int): Pair<String, String> = when (moodFor(coun
 
 /** Progress bar fill (spec §5): min(pct, 100%). */
 fun peekFill(count: Int, limit: Int): Float = (count.toFloat() / limit).coerceIn(0f, 1f)
+
+/** Limit-crossed card copy (spec §6). "About {min} min today." is omitted until time tracking exists (P58, M6). */
+fun limitCrossedLines(count: Int, limit: Int): Pair<String, String> = "$count. You said $limit." to "Wow."

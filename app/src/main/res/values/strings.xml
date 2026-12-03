@@ -3,6 +3,4 @@
     <string name="app_name">Notch</string>
     <!-- P20. Must stay true of the code: see DECISIONS E24 (text rule) and E26 (no backup/transfer). -->
     <string name="a11y_description">Notch counts the reels and shorts you swipe through in Instagram, YouTube and Chrome and shows your count at the top of the screen. It does not read your messages, collect personal data or send anything off your phone. Everything stays on this device.</string>
-    <!-- P13: exact nudge wording -->
-    <string name="nudge_message">Limit crossed. %1$d reels today</string>
 </resources>

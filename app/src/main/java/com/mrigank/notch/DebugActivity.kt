@@ -21,6 +21,7 @@ class DebugActivity : Activity() {
     private lateinit var log: TextView
     private lateinit var verboseBtn: Button
     private val previewPills = mutableListOf<PillView>()
+    private var previewCard: PeekCard? = null
     private var previewAnimated = false
     private var previewVisible = false
     private val previewHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -28,6 +29,7 @@ class DebugActivity : Activity() {
         override fun run() {
             val now = android.os.SystemClock.uptimeMillis()
             previewPills.forEach { it.tick(now) }
+            previewCard?.tick(now)
             previewHandler.postDelayed(this, 33)
         }
     }
@@ -101,6 +103,7 @@ class DebugActivity : Activity() {
             previewHandler.post(previewFrame)
         } else {
             previewPills.forEachIndexed { i, pill -> pill.show(PREVIEW[i].first, pill.mood) }
+            previewCard?.apply { eyes.pose = EyePose.static(Mood.EYE_ROLL); translationX = 0f; translationY = 0f; scaleX = 1f; scaleY = 1f; rotation = 0f }
         }
     }
 
@@ -146,6 +149,11 @@ class DebugActivity : Activity() {
                 setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
             })
         }
+        addView(TextView(context).apply { text = "Limit-crossed card (spec §6)"; textSize = 13f; setTextColor(android.graphics.Color.WHITE) })
+        addView(PeekCard(context).apply {
+            bindLimitCrossed(51, 50); setMood(Mood.EYE_ROLL, 0); eyes.pose = EyePose.static(Mood.EYE_ROLL)
+            previewCard = this
+        }, LinearLayout.LayoutParams((300 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (4 * dp).toInt() })
     }
 
     private fun copyLog() {

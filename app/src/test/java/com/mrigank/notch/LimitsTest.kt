@@ -113,4 +113,8 @@ class LimitsTest {
         assertEquals(1f, peekFill(50, 50), .001f)
         assertEquals(1f, peekFill(78, 50), .001f)
     }
+
+    @Test fun `limit-crossed card copy matches the spec without minutes`() {
+        assertEquals("51. You said 50." to "Wow.", limitCrossedLines(51, 50))
+    }
 }

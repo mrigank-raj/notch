@@ -210,11 +210,12 @@ class PeekCard(context: Context) : LinearLayout(context) {
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FF3B30") }
     private val glowRect = RectF()
     private val radius = 24 * dp
+    private val bg = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = radius }
 
     init {
         orientation = VERTICAL
         setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
-        background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = radius }
+        background = bg
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(eyes, LayoutParams((60 * dp).toInt(), (33 * dp).toInt()))
@@ -224,12 +225,21 @@ class PeekCard(context: Context) : LinearLayout(context) {
         addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (4 * dp).toInt()).apply { topMargin = (8 * dp).toInt() })
     }
 
-    /** Fill in today's numbers (minutes omitted until M6, P58). */
+    /** Tap-to-peek content (spec §5; minutes omitted until M6, P58). */
     fun bind(count: Int, limit: Int) {
         val (l1, l2) = peekLines(count, limit)
         line.text = l1; details.text = l2
         bar.fill = peekFill(count, limit)
         bar.fillColor = if (moodFor(count, limit) == Mood.ANGRY) Color.parseColor("#FF453A") else Color.WHITE
+        bg.setStroke(0, Color.TRANSPARENT)
+    }
+
+    /** Limit-crossed content (spec §6): 2dp white border, full white bar; the caller sets the Eye-roll mood. */
+    fun bindLimitCrossed(count: Int, limit: Int) {
+        val (l1, l2) = limitCrossedLines(count, limit)
+        line.text = l1; details.text = l2
+        bar.fill = 1f; bar.fillColor = Color.WHITE
+        bg.setStroke((2 * dp).toInt(), Color.WHITE)
     }
 
     fun setMood(m: Mood, nowMs: Long) { if (m != mood) { mood = m; moodStart = nowMs } }

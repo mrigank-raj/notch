@@ -63,6 +63,7 @@ class PillOverlay(private val service: AccessibilityService) {
 
     private val hideNow = Runnable {
         handler.removeCallbacks(frame)
+        handler.removeCallbacks(endNudge); nudging = false
         collapseNow()
         if (shown) { wm.removeView(window); shown = false }
     }
@@ -74,10 +75,11 @@ class PillOverlay(private val service: AccessibilityService) {
         pillTopPx = topPx
         val mood = moodFor(count, limit)
         val now = SystemClock.uptimeMillis()
-        pill.setMood(mood, now); card.setMood(mood, now)
-        if (!nudging) pill.count.text = count.toString()
+        pill.setMood(mood, now)
+        if (!nudging) card.setMood(mood, now) // the limit-crossed card keeps its Eye-roll eyes
+        pill.count.text = count.toString()
         pill.contentDescription = "Notch: $count reels today. Tap to see details." // spec §8
-        if (expanded) card.bind(count, limit)
+        if (expanded && !nudging) card.bind(count, limit)
         val wasShown = shown
         if (!shown) {
             wm.addView(window, params()); shown = true
@@ -91,18 +93,29 @@ class PillOverlay(private val service: AccessibilityService) {
         lastCount = count; lastLimit = limit
     }
 
-    /** Limit crossed (P13). Temporary until step d replaces it with the limit-crossed card (P55). Caller vibrates. */
+    /**
+     * Limit crossed (spec §6, P55): the card opens by itself for 4 s with a 2dp white border, Eye-roll eyes,
+     * "{count}. You said {limit}." / "Wow." and a full bar. The caller vibrates once (300 ms). Taps don't change it.
+     */
     fun nudge(count: Int, limit: Int) {
         collapseNow()
         show(count, limit, pillTopPx)
         nudging = true
-        pill.count.text = service.getString(R.string.nudge_message, count)
-        pop()
+        expanded = true
+        card.bindLimitCrossed(count, limit)
+        card.setMood(Mood.EYE_ROLL, SystemClock.uptimeMillis())
+        card.tick(SystemClock.uptimeMillis())
+        pill.visibility = View.GONE; card.visibility = View.VISIBLE
+        springOpen()
         handler.removeCallbacks(endNudge)
         handler.postDelayed(endNudge, LimitRules.NUDGE_MS)
     }
 
-    private val endNudge = Runnable { nudging = false; pill.count.text = lastCount.toString() }
+    private val endNudge = Runnable {
+        nudging = false
+        collapseNow()
+        card.setMood(moodFor(lastCount, lastLimit), SystemClock.uptimeMillis())
+    }
 
     /** Tap to peek (spec §5): spring open, stay 1.5 s; tapping again while open restarts the 1.5 s. */
     private fun peek() {
@@ -150,7 +163,7 @@ class PillOverlay(private val service: AccessibilityService) {
         if (shown) { handler.removeCallbacks(hideNow); handler.postDelayed(hideNow, HIDE_DEBOUNCE_MS) }
     }
 
-    fun destroy() { handler.removeCallbacks(hideNow); handler.removeCallbacks(endNudge); hideNow.run() }
+    fun destroy() { handler.removeCallbacks(hideNow); handler.removeCallbacks(endNudge); nudging = false; hideNow.run() }
 
     /** Count went up: scale up ~15% and back over ~200 ms (P47, kept by spec §4). */
     private fun pop() {
