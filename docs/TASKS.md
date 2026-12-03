@@ -208,6 +208,12 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 - [x] **b) Onboarding** (3 screens + blocked + done), debug "Show onboarding" + "Onboarding preview" (E90); replaces the P76 flow
 - [x] **c) Day-one stats** (projection from day one, full-day average, guess reveal, streak/week/chart/when-and-where day-one wording) **+ asked-later cards** (battery, notifications, guess) (E91)
 
+## Sharing with friends (P83)
+
+- [x] Release build signed with the owner's key, not debuggable (E97); install guide for friends
+- [ ] **Back up `~/notch-release/` (the key and its password file) somewhere safe.** Every future update to friends must be signed with it; if it's lost, they'd have to uninstall and lose their data
+- [ ] First friend install doubles as the release build's smoke test (onboarding, a counted reel, the pill)
+
 ## Future (not v1): Play Store closed testing (P80, OQ-45)
 
 A separate phase after v1, when Notch goes beyond the owner's phone.

@@ -1,4 +1,12 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+// Release signing (P83): the key and its passwords live outside the repo, in ~/notch-release/keystore.properties.
+// Without that file, release builds are simply unsigned; nothing secret is ever committed.
+val releaseKeys = Properties().apply {
+    val f = file(System.getProperty("user.home") + "/notch-release/keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
 
 plugins {
     id("com.android.application")
@@ -13,13 +21,24 @@ android {
         applicationId = "com.mrigank.notch"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-m1"
+        versionCode = 2
+        versionName = "1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeys.containsKey("storeFile")) create("release") {
+            storeFile = file(releaseKeys.getProperty("storeFile"))
+            storePassword = releaseKeys.getProperty("storePassword")
+            keyAlias = releaseKeys.getProperty("keyAlias")
+            keyPassword = releaseKeys.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = false // no shrinking: nothing to gain at 1.4 MB, and no risk of stripping code
+            isDebuggable = false    // app data can't be read with developer tools (P83)
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
