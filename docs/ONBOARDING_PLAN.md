@@ -1,4 +1,4 @@
-# M8 onboarding plan (draft for owner approval)
+# M8 onboarding plan
 
 Status: **approved with changes (P76) and built (E85).** The screens below are the final order and copy.
 Sources: context.md "Onboarding", PRD F8, L26, P21, E11, E12, E25.
@@ -22,5 +22,5 @@ one grey body (15sp, #8A8A8A), one white pill button, an optional quiet text but
 
 ## Mechanics (engineering)
 - Launcher opens onboarding the first time, then the stats screen (ends E4). The debug screen opens by long-pressing "Notch" on the stats screen (E12).
-- Step 7 completes when the service first shows the pill; it records that in the settings file, and onboarding finishes when the user is back in Notch.
+- The last step completes when the pill appears after that step began (the service records each appearance in the settings file); onboarding finishes on "See my stats".
 - Done once = never shown again.
