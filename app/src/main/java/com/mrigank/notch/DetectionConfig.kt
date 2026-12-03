@@ -11,6 +11,10 @@ object DetectionConfig {
     const val CHROME = "com.android.chrome"
     val TARGET_PACKAGES = setOf(INSTAGRAM, YOUTUBE, CHROME)
 
+    /** In-app browser discovery (2026-12-04): the Google app's own browser window. Verbose-only logging, no counting yet. */
+    const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+    val DISCOVERY_PACKAGES = setOf(GOOGLE_APP, CHROME)
+
     /** Event batching (E37). 0 overflowed logcat in M1; 100 still delivered every swipe and url bar change. */
     const val EVENT_NOTIFICATION_TIMEOUT_MS = 100L
 

@@ -97,6 +97,7 @@ class NotchAccessibilityService : AccessibilityService() {
         heartbeat()
         val type = e.eventType
 
+        if (DebugLog.verbose && pkg in DetectionConfig.DISCOVERY_PACKAGES) discoveryLog(e, pkg)
         if (pkg !in DetectionConfig.TARGET_PACKAGES) { // includes Notch itself: opening it leaves the viewer
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in DetectionConfig.IGNORED_PACKAGES) {
                 checkLeft()
@@ -224,6 +225,7 @@ class NotchAccessibilityService : AccessibilityService() {
     /** Debug label for a package: target apps by name, anything else just "other" (E24: no other apps' names). */
     private fun label(pkg: String?) = when (pkg) {
         null -> "none"; DetectionConfig.INSTAGRAM -> "instagram"; DetectionConfig.YOUTUBE -> "youtube"; DetectionConfig.CHROME -> "chrome"
+        DetectionConfig.GOOGLE_APP -> "google-app"
         else -> "other"
     }
 
@@ -346,6 +348,38 @@ class NotchAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var lastDiscoveryAt = 0L
+
+    /**
+     * In-app browser discovery (Verbose only): event type, source view ID and class, scroll distances, and once a second
+     * the view IDs and class names on screen plus whether a window title or a text node names instagram.com /
+     * youtube.com. Logs those domain names only, never other screen text (E24, P34).
+     */
+    private fun discoveryLog(e: AccessibilityEvent, pkg: String) {
+        val type = e.eventType
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && e.eventTime - lastDiscoveryAt < 1000) return
+        val line = StringBuilder("disc ${label(pkg)} ${AccessibilityEvent.eventTypeToString(type)} id=${e.source?.viewIdResourceName} cls=${e.className}")
+        if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED && Build.VERSION.SDK_INT >= 28) line.append(" dx=${e.scrollDeltaX} dy=${e.scrollDeltaY} from=${e.fromIndex} to=${e.toIndex}")
+        DebugLog.add(line.toString())
+        if (e.eventTime - lastDiscoveryAt < 1000) return
+        lastDiscoveryAt = e.eventTime
+        val ids = LinkedHashSet<String>(); val classes = LinkedHashSet<String>(); val domains = LinkedHashSet<String>()
+        val root = rootInActiveWindow
+        val stack = ArrayDeque<AccessibilityNodeInfo>().apply { root?.let(::addLast) }
+        var visited = 0
+        while (stack.isNotEmpty() && visited++ < MAX_NODES) {
+            val n = stack.removeLast()
+            n.viewIdResourceName?.let { ids += it }
+            n.className?.toString()?.substringAfterLast('.')?.let { if (classes.size < 40) classes += it }
+            listOf(n.text, n.contentDescription).forEach { t -> DOMAIN.find(t?.toString() ?: "")?.let { domains += it.value.lowercase() } }
+            for (i in n.childCount - 1 downTo 0) n.getChild(i)?.let(stack::addLast)
+        }
+        val titles = windows.mapNotNull { w -> w.title?.toString()?.let { t -> DOMAIN_WORD.find(t)?.value?.lowercase() } }
+        DebugLog.add("  disc screen: front=${label(frontApp())} root=${label(root?.packageName?.toString())} domains=$domains titles=$titles nodes=$visited")
+        DebugLog.add("  disc ids: ${ids.joinToString(", ")}")
+        DebugLog.add("  disc classes: ${classes.joinToString(", ")}")
+    }
+
     /** All distinct view IDs in the active window, in screen-tree order. Own-package prefix stripped. */
     private fun viewIdsOnScreen(pkg: String): String {
         val root = rootInActiveWindow ?: return "(no active window)"
@@ -375,5 +409,7 @@ class NotchAccessibilityService : AccessibilityService() {
         private val WATCHED = setOf(DetectionConfig.INSTAGRAM, DetectionConfig.YOUTUBE)
         private const val SNAPSHOT_THROTTLE_MS = 1000L // debug-only, not a detection rule
         private const val MAX_NODES = 3000             // guard against huge trees
+        private val DOMAIN = Regex("(instagram|youtube)[.]com", RegexOption.IGNORE_CASE)
+        private val DOMAIN_WORD = Regex("instagram|youtube", RegexOption.IGNORE_CASE)
     }
 }
