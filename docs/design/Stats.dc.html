@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notch stats screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#666}a:hover{color:#333}
+.lid,.brow{transform-box:fill-box}.lid{transform-origin:top}.brow{transform-origin:center}
+@keyframes side{0%,60%{transform:translate(6.5px,1px)}66%{transform:translate(-1px,0)}72%,82%{transform:translate(0,0)}88%{transform:translate(8.5px,1px)}93%,100%{transform:translate(6.5px,1px)}}
+@keyframes blinkSide{0%,48%,58%,100%{transform:scaleY(.45)}53%{transform:scaleY(.8)}}
+@keyframes raise{0%,15%,100%{transform:translateY(0)}25%,70%{transform:translateY(-5px) rotate(-12deg)}}
+@keyframes drift{0%,100%{transform:translate(0,0)}25%,45%{transform:translate(-5px,1px)}65%,85%{transform:translate(4px,-1px)}}
+@keyframes blinkCalm{0%,84%,100%{transform:scaleY(.4)}88%{transform:scaleY(1)}91%{transform:scaleY(.4)}94%{transform:scaleY(1)}97%{transform:scaleY(.4)}}
+@keyframes zz{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(14px,-26px);opacity:0}}
+.s-side .pp{animation:side 4.5s ease-in-out infinite}.s-side .lid{animation:blinkSide 4.5s infinite}.s-side .browR{animation:raise 4.5s ease-in-out infinite}
+.s-calm .pp{animation:drift 6s ease-in-out infinite}.s-calm .lid{animation:blinkCalm 5s infinite}
+.s-sleep .lid{transform:scaleY(1)}.s-sleep .brow{transform:translateY(3px)}
+.z{position:absolute;color:#9A9A9A;font-weight:800;animation:zz 2.4s ease-out infinite}
+</style>
+</helmet>
+<div style="width: 1000px; height: 1700px; box-sizing: border-box; padding: 56px 64px; background: #F2F2EF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; color: #141414">Notch stats screen</h1>
+<p style="margin: 0; font-size: 16px; color: #555">Same character as the pill. The cost of the habit comes first, the charts after. Sample numbers. The toggles and bars work.</p>
+</div>
+
+<div style="display: flex; gap: 80px; align-items: flex-start">
+
+<div style="display: flex; flex-direction: column; gap: 14px; width: 390px">
+<div style="width: 390px; border-radius: 44px; overflow: hidden; background: #000; box-sizing: border-box; border: 6px solid #111; color: #fff">
+<div style="height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 13px; font-weight: 600"><span>2:14</span><span>Wi-Fi · 78%</span></div>
+<div style="padding: 8px 20px 28px; display: flex; flex-direction: column; gap: 22px">
+
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 20px; font-weight: 900; letter-spacing: -0.3px">Notch</span>
+<span style="font-size: 14px; color: #9A9A9A; font-weight: 600">Thu 3 Dec</span>
+</div>
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 2px">
+<svg class="s-side" width="150" height="82" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="sa1"><ellipse cx="24" cy="25" rx="13" ry="15"></ellipse></clipPath><clipPath id="sb1"><ellipse cx="56" cy="25" rx="13" ry="15"></ellipse></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"></ellipse><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"></ellipse><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"></circle><circle cx="3" cy="-3" r="2.4" fill="#fff"></circle></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"></circle><circle cx="3" cy="-3" r="2.4" fill="#fff"></circle></g></g><g clip-path="url(#sa1)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"></rect></g><g clip-path="url(#sb1)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"></rect></g><path class="brow browL" d="M13 7 Q24 1 35 6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"></path><path class="brow browR" d="M45 6 Q56 1 67 7" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"></path></svg>
+<span style="font-size: 22px; font-weight: 900">33. I see you.</span>
+</div>
+
+<div style="background: #141414; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; color: #9A9A9A; font-weight: 700; letter-spacing: 0.4px">TODAY</span>
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 44px; font-weight: 900; line-height: 1">33</span><span style="font-size: 18px; color: #9A9A9A; font-weight: 700">of 50 reels</span></span>
+<span style="height: 8px; border-radius: 4px; background: #2A2A2A; display: block"><span style="height: 8px; border-radius: 4px; background: #fff; display: block; width: 66%"></span></span>
+<span style="font-size: 15px; color: #CFCFCF; font-weight: 600">16 min watched · 17 reels left</span>
+</div>
+
+<div style="background: #141414; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; color: #9A9A9A; font-weight: 700; letter-spacing: 0.4px">IF YOU KEEP THIS UP</span>
+<span style="font-size: 38px; font-weight: 900; line-height: 1.05">{{yearHours}} hours<br>a year</span>
+<span style="font-size: 17px; color: #fff; font-weight: 600; line-height: 1.35">That's {{wakingDays}} full days a year, from wake-up to bedtime, spent on reels.</span>
+<span style="font-size: 17px; color: #FF6B60; font-weight: 700; line-height: 1.35">In 10 years, that adds up to {{tenYears}} months of your life.</span>
+<span style="font-size: 12px; color: #7A7A7A; font-weight: 500">Based on your average of {{avgMin}} min a day. A "day" here means 16 waking hours.</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="display: flex; background: #1C1C1C; border-radius: 18px; padding: 3px">
+<sc-for list="{{metricTabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+</span>
+<span style="display: flex; background: #1C1C1C; border-radius: 18px; padding: 3px">
+<sc-for list="{{rangeTabs}}" as="t" hint-placeholder-count="2"><button onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+</span>
+</div>
+<span style="font-size: 15px; font-weight: 700; color: #fff">{{selText}}</span>
+<div style="position: relative; height: 170px">
+<sc-if value="{{showLimit}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; right: 0; top: {{limitTop}}; border-top: 1.5px dashed #FF6B60"></div>
+<span style="position: absolute; right: 0; top: {{limitLabelTop}}; font-size: 11px; color: #FF6B60; font-weight: 700">limit 50</span>
+</sc-if>
+<div style="position: absolute; inset: 0; display: flex; align-items: flex-end; gap: {{gap}}">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="7">
+<div style="flex: 1; height: 170px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px">
+<button onClick="{{b.pick}}" aria-label="{{b.aria}}" style="{{b.style}}"></button>
+<span style="{{b.lstyle}}">{{b.label}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+<span style="display: flex; gap: 14px; font-size: 12px; color: #9A9A9A; font-weight: 600"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #FF453A; display: block"></span>Over limit</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; border: 1.5px dashed #555; display: block; box-sizing: border-box"></span>Notch was off</span></span>
+</div>
+
+<div style="background: #141414; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; color: #9A9A9A; font-weight: 700; letter-spacing: 0.4px">BY APP · LAST {{rangeLabel}}</span>
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 700"><span>{{a.name}}</span><span style="color: #CFCFCF; font-weight: 600">{{a.text}}</span></span>
+<span style="height: 6px; border-radius: 3px; background: #2A2A2A; display: block"><span style="height: 6px; border-radius: 3px; background: #fff; display: block; width: {{a.pct}}"></span></span>
+</div>
+</sc-for>
+</div>
+
+<button style="height: 48px; border-radius: 24px; border: 1.5px solid #3A3A3A; background: transparent; color: #fff; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer">Daily limit: 50</button>
+<span style="display: flex; align-items: center; justify-content: center; gap: 6px; padding-top: 6px; font-size: 13px; color: #7A7A7A; font-weight: 600">Made with <svg width="14" height="13" viewBox="0 0 24 22" role="img" aria-label="love"><path d="M12 21 C5 15.5 1 12 1 7 C1 3.7 3.6 1 6.8 1 C9 1 10.9 2.3 12 4.1 C13.1 2.3 15 1 17.2 1 C20.4 1 23 3.7 23 7 C23 12 19 15.5 12 21 Z" fill="#FF453A"></path></svg> by Mrigank, a recovering scroller.</span>
+<span style="display: block; text-align: center; font-size: 13px; color: #7A7A7A; font-weight: 600; margin-top: -16px">Now go outside.</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 17px; font-weight: 800; color: #141414">Full scroll, sample data</span>
+<span style="font-size: 14px; color: #555">Mood and line at the top, then today against your limit, then the cost. One chart with a Reels / Time switch. Tap a bar.</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 48px; width: 390px">
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="width: 390px; border-radius: 44px; overflow: hidden; background: #000; box-sizing: border-box; border: 6px solid #111; color: #fff">
+<div style="height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 13px; font-weight: 600"><span>2:14</span><span>Wi-Fi · 78%</span></div>
+<div style="padding: 8px 20px 28px; display: flex; flex-direction: column; gap: 22px">
+<div style="background: #3A1210; border: 1.5px solid #FF453A; border-radius: 18px; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+<span style="display: flex; flex-direction: column; gap: 3px; flex-grow: 1"><span style="font-size: 15px; font-weight: 800">Notch is asleep</span><span style="font-size: 13px; color: #F0B4AE; font-weight: 500">Reels aren't being counted right now.</span></span>
+<button style="height: 40px; padding: 0 18px; border-radius: 20px; border: 0; background: #fff; color: #000; font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer">Wake up</button>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; position: relative">
+<span class="z" style="left: 252px; top: 6px; font-size: 18px">z</span>
+<span class="z" style="left: 264px; top: 0px; font-size: 14px; animation-delay: 1.2s">z</span>
+<svg class="s-sleep" width="150" height="82" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="sa2"><ellipse cx="24" cy="25" rx="13" ry="15"></ellipse></clipPath><clipPath id="sb2"><ellipse cx="56" cy="25" rx="13" ry="15"></ellipse></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"></ellipse><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"></ellipse><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"></circle></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"></circle></g></g><g clip-path="url(#sa2)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"></rect></g><g clip-path="url(#sb2)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"></rect></g><path d="M12 30 Q24 36 36 30 M44 30 Q56 36 68 30" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"></path><path class="brow browL" d="M13 9 Q24 5 35 8" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"></path><path class="brow browR" d="M45 8 Q56 5 67 9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"></path></svg>
+<span style="font-size: 22px; font-weight: 900">Not watching.</span>
+<span style="font-size: 15px; color: #9A9A9A; font-weight: 500; text-align: center; max-width: 280px">Your phone turned Notch off. Tap Wake up, then switch Notch back on.</span>
+</div>
+<div style="background: #141414; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; opacity: 0.45">
+<span style="font-size: 13px; color: #9A9A9A; font-weight: 700; letter-spacing: 0.4px">TODAY</span>
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 44px; font-weight: 900; line-height: 1">18</span><span style="font-size: 18px; color: #9A9A9A; font-weight: 700">of 50 reels, so far</span></span>
+<span style="height: 8px; border-radius: 4px; background: #2A2A2A; display: block"><span style="height: 8px; border-radius: 4px; background: #fff; display: block; width: 36%"></span></span>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 17px; font-weight: 800; color: #141414">Notch is off</span>
+<span style="font-size: 14px; color: #555">The banner sits on top and the eyes are asleep. Today's numbers dim because they're incomplete.</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="width: 390px; border-radius: 44px; overflow: hidden; background: #000; box-sizing: border-box; border: 6px solid #111; color: #fff">
+<div style="height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 13px; font-weight: 600"><span>2:14</span><span>Wi-Fi · 78%</span></div>
+<div style="padding: 8px 20px 28px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 20px; font-weight: 900">Notch</span>
+<span style="font-size: 14px; color: #9A9A9A; font-weight: 600">Thu 3 Dec</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0">
+<svg class="s-calm" width="150" height="82" viewBox="0 0 80 44" aria-hidden="true"><clipPath id="sa3"><ellipse cx="24" cy="25" rx="13" ry="15"></ellipse></clipPath><clipPath id="sb3"><ellipse cx="56" cy="25" rx="13" ry="15"></ellipse></clipPath><ellipse cx="24" cy="25" rx="13" ry="15" fill="#fff"></ellipse><ellipse cx="56" cy="25" rx="13" ry="15" fill="#fff"></ellipse><g transform="translate(24 26)"><g class="pp"><circle r="7.5" fill="#000"></circle><circle cx="3" cy="-3" r="2.4" fill="#fff"></circle></g></g><g transform="translate(56 26)"><g class="pp"><circle r="7.5" fill="#000"></circle><circle cx="3" cy="-3" r="2.4" fill="#fff"></circle></g></g><g clip-path="url(#sa3)"><rect class="lid lidL" x="8" y="9" width="32" height="32" fill="#000"></rect></g><g clip-path="url(#sb3)"><rect class="lid lidR" x="40" y="9" width="32" height="32" fill="#000"></rect></g><path class="brow browL" d="M13 9 Q24 5 35 8" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"></path><path class="brow browR" d="M45 8 Q56 5 67 9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"></path></svg>
+<span style="font-size: 22px; font-weight: 900">Your stats start tomorrow.</span>
+<span style="font-size: 15px; color: #9A9A9A; font-weight: 500; text-align: center; max-width: 290px">Scroll the way you normally do. Don't try to impress me.</span>
+</div>
+<div style="background: #141414; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; color: #9A9A9A; font-weight: 700; letter-spacing: 0.4px">IF YOU KEEP THIS UP</span>
+<span style="font-size: 17px; color: #CFCFCF; font-weight: 600; line-height: 1.35">Your yearly total shows up after 3 days.</span>
+<span style="display: flex; gap: 6px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #2A2A2A; display: block"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2A2A2A; display: block"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2A2A2A; display: block"></span></span>
+<span style="font-size: 12px; color: #7A7A7A; font-weight: 500">0 of 3 days</span>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 17px; font-weight: 800; color: #141414">Before your data starts</span>
+<span style="font-size: 14px; color: #555">What you'll see today. The cost card fills a dot per day until it unlocks on day 3.</span>
+</div>
+</div>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { metric: 'reels', range: 7, sel: null }; }
+  data30() {
+    const out = [];
+    const base = [34, 45, null, 52, 48, 37, 33];
+    const mins = [16, 21, null, 25, 23, 17, 16];
+    const start = new Date(2026, 10, 4);
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      let r, m;
+      if (i >= 23) { r = base[i - 23]; m = mins[i - 23]; }
+      else if (i === 9 || i === 15) { r = null; m = null; }
+      else { r = 28 + ((i * 17) % 31); m = Math.round(r * 0.48); }
+      out.push({ d, r, m });
+    }
+    return out;
+  }
+  renderVals() {
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const all = this.data30();
+    const range = this.state.range, metric = this.state.metric;
+    const list = all.slice(30 - range);
+    const sel = this.state.sel == null || this.state.sel >= list.length ? list.length - 1 : this.state.sel;
+    const val = (x) => metric === 'reels' ? x.r : x.m;
+    const max = Math.max(...list.map((x) => val(x) || 0), metric === 'reels' ? 55 : 0) * 1.08;
+    const chartH = 150;
+    const bars = list.map((x, i) => {
+      const v = val(x);
+      const isSel = i === sel;
+      const off = v == null;
+      const over = !off && x.r > 50;
+      const h = off ? 54 : Math.max(4, Math.round(v / max * chartH));
+      const bg = off ? 'transparent' : (over ? '#FF453A' : '#F2F2F2');
+      const border = off ? '1.5px dashed #555' : '0';
+      const style = 'width: 100%; height: ' + h + 'px; border-radius: ' + (range === 7 ? '7px 7px 3px 3px' : '3px') + '; background: ' + bg + '; border: ' + border + '; box-sizing: border-box; cursor: pointer; padding: 0; opacity: ' + (isSel ? '1' : '0.55');
+      const showLabel = range === 7 || i % 5 === 4 || i === list.length - 1;
+      const label = range === 7 ? days[x.d.getDay()] : (showLabel ? String(x.d.getDate()) : '');
+      const lstyle = 'font-size: 11px; height: 14px; font-weight: ' + (isSel ? '800' : '500') + '; color: ' + (isSel ? '#fff' : '#7A7A7A');
+      const dateText = days[x.d.getDay()] + ' ' + x.d.getDate() + ' ' + months[x.d.getMonth()];
+      return { style, label, lstyle, aria: dateText, pick: () => this.setState({ sel: i }) };
+    });
+    const sx = list[sel];
+    const sDate = days[sx.d.getDay()] + ' ' + sx.d.getDate() + ' ' + months[sx.d.getMonth()] + (sel === list.length - 1 ? ' (today)' : '');
+    let selText;
+    if (sx.r == null) selText = sDate + ' · Notch was off, no data';
+    else if (metric === 'reels') selText = sDate + ' · ' + sx.r + ' reels' + (sx.r > 50 ? ' · ' + (sx.r - 50) + ' over' : '');
+    else selText = sDate + ' · ' + sx.m + ' min';
+    const done = all.slice(23, 29).filter((x) => x.m != null);
+    const avg = done.reduce((s, x) => s + x.m, 0) / done.length;
+    const yearHours = Math.round(avg * 365 / 60);
+    const wakingDays = Math.round(yearHours / 16);
+    const tenYears = (yearHours * 10 / 16 / 30).toFixed(1);
+    const totR = list.reduce((s, x) => s + (x.r || 0), 0);
+    const split = [['YouTube', 0.58], ['Chrome', 0.30], ['Instagram', 0.12]];
+    const apps = split.map(([name, f]) => {
+      const r = Math.round(totR * f);
+      const m = Math.round(r * 0.48);
+      const t = m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';
+      return { name, text: r + ' reels · ' + t, pct: Math.round(f / 0.58 * 100) + '%' };
+    });
+    const tab = (on) => 'height: 32px; padding: 0 14px; border-radius: 16px; border: 0; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 800; ' + (on ? 'background: #fff; color: #000' : 'background: transparent; color: #9A9A9A');
+    const limitY = Math.round(chartH - 50 / max * chartH) + 20;
+    return {
+      bars, selText, apps,
+      yearHours, wakingDays, tenYears, avgMin: Math.round(avg), basedOn: done.length,
+      rangeLabel: range + ' DAYS',
+      gap: range === 7 ? '12px' : '3px',
+      showLimit: metric === 'reels',
+      limitTop: (limitY - 20) + 'px',
+      limitLabelTop: (limitY - 36) + 'px',
+      metricTabs: [['reels', 'Reels'], ['time', 'Time']].map(([k, l]) => ({ label: l, style: tab(metric === k), pick: () => this.setState({ metric: k }) })),
+      rangeTabs: [[7, '7 days'], [30, '30 days']].map(([k, l]) => ({ label: l, style: tab(range === k), pick: () => this.setState({ range: k, sel: null }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
