@@ -168,7 +168,7 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 - [x] Storage: quarter-hour counts + per-day limit, DB v2 (E78). Verified recording on NP1 (first quarter row 2026-12-03 16:45)
 - [x] **a) Layout and sections with the new copy** (E79): Today, cost, This week, When and where, footer
 - [x] **b) Quarter-hour counts in the UI** (E80): danger hour (busiest 2 hours with their share, P70) + 24-hour strip; mood line rules with rotating lines vs this time yesterday
-- [ ] **c) Streak** (per-day limits) **+ week-over-week headline**
+- [x] **c) Streak** (per-day limits) **+ week-over-week headline** (E81); comparison only from 5 reels (P71)
 - [ ] **d) Notch-off and before-data-starts states**
 
 ## M7: Broken-detection alert

@@ -100,7 +100,52 @@ class Stats(
         return (q.take(cur).sum() + q[cur] * ((minute % 15) + now.second / 60.0) / 15.0).roundToInt()
     }
 
+    private fun countOn(date: String) = rows.filter { it.date == date }.sumOf { it.count }
+
+    /**
+     * Streak (spec §1, P70): consecutive finished days not over that day's own limit, walking back from yesterday.
+     * Days Notch was off (no heartbeat) are skipped: they neither count nor break it. Stops at DATA_STARTS.
+     * [Streak.broken] = the most recent finished day with data was over. Dots: the last 7 days, today ringed.
+     */
+    fun streak(): Streak {
+        var n = 0; var broken = false
+        var d = today.minusDays(1)
+        while (!d.isBefore(start)) {
+            val key = d.toString()
+            if (key in active) {
+                if (countOn(key) > limitOn(key)) { broken = n == 0; break }
+                n++
+            }
+            d = d.minusDays(1)
+        }
+        val dots = (6L downTo 0L).map { back ->
+            val day = today.minusDays(back); val key = day.toString()
+            day to when {
+                back == 0L -> StreakDot.TODAY
+                day.isBefore(start) || key !in active -> StreakDot.OFF
+                countOn(key) > limitOn(key) -> StreakDot.OVER
+                else -> StreakDot.UNDER
+            }
+        }
+        return Streak(n, broken, dots, todayLimit)
+    }
+
+    /**
+     * Week-over-week (spec §3, OQ-36): average reels per day with data, the last 7 ended days vs the 7 before.
+     * Null (hidden) unless each window has [WEEK_MIN_DAYS] days with data and last week's average isn't 0.
+     */
+    fun weekOverWeek(): WeekChange? {
+        fun avg(backFrom: Long, backTo: Long): Double? {
+            val days = (backFrom..backTo).map { today.minusDays(it) }.filter { !it.isBefore(start) && it.toString() in active }
+            return if (days.size < WEEK_MIN_DAYS) null else days.sumOf { countOn(it.toString()) }.toDouble() / days.size
+        }
+        val now = avg(1, 7) ?: return null
+        val before = avg(8, 14)?.takeIf { it > 0 } ?: return null
+        return WeekChange(kotlin.math.abs(((now - before) / before * 100).roundToInt()), now < before)
+    }
+
     companion object {
+        const val WEEK_MIN_DAYS = 3
         const val PROJECTION_DAYS = 7
         const val PROJECTION_MIN_DAYS = 3
     }
@@ -121,6 +166,20 @@ data class Projection(val days: Int, val hoursPerDay: Double) {
         (if (days < Stats.PROJECTION_DAYS) " over $days days" else "") + ". A \"day\" here means 16 waking hours."
 }
 
+enum class StreakDot { UNDER, OVER, OFF, TODAY }
+
+class Streak(val days: Int, val broken: Boolean, val dots: List<Pair<LocalDate, StreakDot>>, private val limit: Int) {
+    val headline get() = "$days ${if (days == 1) "day" else "days"}"
+    /** Day 1 (no finished day yet) reads like an alive streak at 0 (OQ-37). */
+    val sub get() = if (broken) "Streak's gone. Tomorrow's a clean slate." else "under $limit in a row"
+}
+
+/** [percent] = rounded change in reels per day vs last week; 0 = "About the same as last week" with no arrow (OQ-36). */
+class WeekChange(val percent: Int, val fewer: Boolean) {
+    val headline get() = if (percent == 0) "About the same as last week" else "$percent% ${if (fewer) "fewer" else "more"} reels"
+    val sub get() = if (percent == 0) null else "a day than last week"
+}
+
 /** [hours] = reels per hour of day; [start] = first hour of the busiest 2-hour window; [share] = its % of all reels. */
 class Busiest(val hours: IntArray, val start: Int?, val share: Int) {
     val headline get() = start?.let { "Your busiest hours: ${hourLabel(it)} to ${hourLabel((it + 2) % 24)}, $share% of your reels." }
@@ -131,13 +190,16 @@ fun hourLabel(h: Int) = when {
     h == 0 -> "12 am"; h < 12 -> "$h am"; h == 12 -> "12 pm"; else -> "${h - 12} pm"
 }
 
-/** Mood line situations (spec "Mood line rules"). */
-enum class MoodSituation { BETTER, SAME, WORSE, OVER, NO_YESTERDAY }
+/** Mood line situations (spec "Mood line rules"). NO_COMPARISON = the mood's tap line, no comparison line. */
+enum class MoodSituation { BETTER, SAME, WORSE, OVER, NO_COMPARISON }
 
-/** Over the limit wins; then 10%+ fewer = better, 10%+ more = worse, else same, against [then] (null = no yesterday data). */
+/**
+ * Over the limit wins. No comparison without yesterday data ([then] null) or while both today and yesterday-by-now are
+ * under [LimitRules.COMPARE_MIN_REELS] (P71). Otherwise 10%+ fewer = better, 10%+ more = worse, else same.
+ */
 fun moodSituation(count: Int, limit: Int, then: Int?) = when {
     count > limit -> MoodSituation.OVER
-    then == null -> MoodSituation.NO_YESTERDAY
+    then == null || maxOf(count, then) < LimitRules.COMPARE_MIN_REELS -> MoodSituation.NO_COMPARISON
     count < then && count * 10 <= then * 9 -> MoodSituation.BETTER
     count > then && count * 10 >= then * 11 -> MoodSituation.WORSE
     else -> MoodSituation.SAME

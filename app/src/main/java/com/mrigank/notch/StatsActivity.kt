@@ -135,7 +135,8 @@ class StatsActivity : Activity() {
         col.addView(text(moodLine(situation, count, limit, seconds, today), 19f, 800, if (over) RED_TEXT else PRIMARY).apply {
             gravity = Gravity.CENTER; maxWidth = dp(280); setLineSpacing(0f, 1.3f)
         }, wrap().apply { topMargin = dp(18) })
-        if (then != null) col.addView(text("$count now · $then by this time yesterday", 13f, 600, DIM), wrap().apply { topMargin = dp(6) })
+        if (then != null && situation != MoodSituation.NO_COMPARISON)
+            col.addView(text("$count now · $then by this time yesterday", 13f, 600, DIM), wrap().apply { topMargin = dp(6) })
         col.addView(LinearLayout(this).apply {
             gravity = Gravity.BOTTOM
             addView(text("$count", 88f, 900, if (over) RED_TEXT else PRIMARY).apply {
@@ -147,7 +148,22 @@ class StatsActivity : Activity() {
         col.addView(ProgressBarView(this, (count.toFloat() / limit).coerceIn(0f, 1f), if (over) RED else PRIMARY),
             LinearLayout.LayoutParams(dp(220), dp(6)).apply { topMargin = dp(18) })
         col.addView(text("reels today · ${roundMinutes(seconds)} min watched", 15f, 600, SECONDARY), wrap().apply { topMargin = dp(18) })
+        col.addView(streakBox(stats.streak()), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(40) })
         column.addView(col)
+    }
+
+    /** Streak box (spec §1): "{n} days" over the subline, and the last 7 days as dots. */
+    private fun streakBox(s: Streak) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+        background = GradientDrawable().apply { cornerRadius = dpf(20f); setColor(Color.parseColor("#111111")) }
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(s.headline, 26f, 900, PRIMARY).apply { includeFontPadding = false })
+            addView(text(s.sub, 12f, 700, SECONDARY).apply { maxWidth = dp(150) }, wrap().apply { topMargin = dp(4) })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(StreakDots(context, s.dots), LinearLayout.LayoutParams(dp(7 * 14 + 6 * 8), dp(34)))
+        contentDescription = "Streak: ${s.headline}, ${s.sub}"
     }
 
     /** Mood line rules (spec): the situation's line of the day from strings.xml; no yesterday data = the mood's tap line. */
@@ -155,7 +171,7 @@ class StatsActivity : Activity() {
         val lines = when (s) {
             MoodSituation.BETTER -> R.array.mood_better; MoodSituation.SAME -> R.array.mood_same
             MoodSituation.WORSE -> R.array.mood_worse; MoodSituation.OVER -> R.array.mood_over
-            MoodSituation.NO_YESTERDAY -> return peekLines(count, limit, roundMinutes(seconds)).first
+            MoodSituation.NO_COMPARISON -> return peekLines(count, limit, roundMinutes(seconds)).first
         }.let { resources.getStringArray(it) }
         return String.format(Locale.ROOT, lines[lineOfDay(today.toEpochDay() + sampleDayOffset, lines.size)], count, limit)
     }
@@ -196,7 +212,17 @@ class StatsActivity : Activity() {
             addView(pill("7 days", rangeDays == 7) { rangeDays = 7; selected = -1; render() })
             addView(pill("30 days", rangeDays == 30) { rangeDays = 30; selected = -1; render() }, wrap().apply { marginStart = dp(4) })
         })
-        // Step c adds the week-over-week headline here.
+        stats.weekOverWeek()?.let { w ->
+            col.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                if (w.percent != 0) addView(ArrowBadge(context, down = w.fewer), LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(text(w.headline, 20f, 900, PRIMARY))
+                    w.sub?.let { addView(text(it, 13f, 600, SECONDARY)) }
+                })
+            }, wrap().apply { topMargin = dp(18) })
+        }
         col.addView(LinearLayout(this).apply {
             addView(pill("Reels", !timeMetric) { timeMetric = false; render() })
             addView(pill("Time", timeMetric) { timeMetric = true; render() }, wrap().apply { marginStart = dp(4) })
@@ -280,14 +306,19 @@ class StatsActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(0, 0, 0, dp(16))
         addView(text("Sample data for design review, not your numbers.", 12f, 600, SECONDARY))
-        addView(HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(LinearLayout(context).apply {
-                SampleCase.entries.forEachIndexed { i, c ->
-                    addView(pill(c.label, c == sampleCase) { sampleCase = c; selected = -1; render() }, wrap().apply { if (i > 0) marginStart = dp(4) })
-                }
-            })
-        }, wrap().apply { topMargin = dp(8) })
+        // Pills wrap into rows so every case is on screen (label-only test taps need them visible)
+        val avail = resources.displayMetrics.widthPixels - dp(56)
+        var row = LinearLayout(context); var used = 0
+        addView(row, wrap().apply { topMargin = dp(8) })
+        SampleCase.entries.forEach { c ->
+            val p = pill(c.label, c == sampleCase) { sampleCase = c; selected = -1; render() }
+            p.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            if (used > 0 && used + dp(4) + p.measuredWidth > avail) {
+                row = LinearLayout(context); used = 0; addView(row, wrap().apply { topMargin = dp(6) })
+            }
+            row.addView(p, wrap().apply { if (used > 0) marginStart = dp(4) })
+            used += p.measuredWidth + if (used > 0) dp(4) else 0
+        }
         addView(pill("Next day's line (${lineOfDay(LocalDate.now().toEpochDay() + sampleDayOffset, 3) + 1} of 3)", false) {
             sampleDayOffset++; render()
         }, wrap().apply { topMargin = dp(6) })
@@ -300,10 +331,11 @@ class StatsActivity : Activity() {
      * then are each case's "by this time yesterday" (better 41, same 31, worse 22, over 38; no yesterday: Notch off).
      */
     private fun sampleStats(today: LocalDate, case: SampleCase): Stats {
-        val yesterday = if (case == SampleCase.NO_YESTERDAY) null else 48
-        val week = listOf(34, 45, null, 52, 48, yesterday, if (case == SampleCase.OVER) 51 else 33)
-        val weekMin = listOf(16, 21, null, 25, 23, yesterday?.let { 22 }, if (case == SampleCase.OVER) 25 else 16)
-        val thenByCase = mapOf(SampleCase.BETTER to 41, SampleCase.SAME to 31, SampleCase.WORSE to 22, SampleCase.OVER to 38, SampleCase.LOCKED to 41)
+        val yesterday = when (case) { SampleCase.NO_YESTERDAY -> null; SampleCase.STREAK_BROKEN -> 55; else -> 48 }
+        val todayCount = when (case) { SampleCase.OVER -> 51; SampleCase.FEW -> 3; else -> 33 }
+        val week = listOf(34, 45, null, 52, 48, yesterday, todayCount)
+        val weekMin = listOf(16, 21, null, 25, 23, yesterday?.let { 22 }, Math.round(todayCount * .48f))
+        val thenByCase = mapOf(SampleCase.SAME to 31, SampleCase.WORSE to 22, SampleCase.OVER to 38, SampleCase.FEW to 4).withDefault { 41 }
         val nowQuarter = (SAMPLE_NOW.hour * 60 + SAMPLE_NOW.minute) / 15
         val quarters = mutableMapOf<String, IntArray>()
         val rows = mutableListOf<DayRow>(); val active = mutableSetOf<String>(); val limits = mutableMapOf<String, Int>()
@@ -312,7 +344,9 @@ class StatsActivity : Activity() {
             val (r, m) = when {
                 i >= 23 -> week[i - 23] to weekMin[i - 23]
                 i == 9 || i == 15 -> null to null
-                else -> (28 + (i * 17) % 31).let { it to Math.round(it * .48f) }
+                i in 16..21 && case == SampleCase.WEEK_SAME -> 43 to 21       // the week before (back 8-14): same average
+                else -> (28 + (i * 17) % 31).let { if (i in 16..21 && case == SampleCase.WEEK_MORE) it - 20 else it }
+                    .let { it to Math.round(it * .48f) }
             }
             limits[d] = 50
             if (r == null || m == null) continue
@@ -326,7 +360,9 @@ class StatsActivity : Activity() {
                 rows += DayRow(d, s, Math.round(r * f).toInt(), Math.round(m * 60 * f).toInt())
             }
         }
-        val starts = if (case == SampleCase.LOCKED) today.minusDays(1).toString() else today.minusDays(29).toString()
+        val starts = when (case) {
+            SampleCase.LOCKED -> today.minusDays(1); SampleCase.DAY_ONE -> today; else -> today.minusDays(29)
+        }.toString()
         return Stats(rows, active, today, starts, limits, todayLimit = 50, quarters = quarters)
     }
 
@@ -340,7 +376,8 @@ class StatsActivity : Activity() {
     }
 
     enum class SampleCase(val label: String) {
-        BETTER("Better"), SAME("Same"), WORSE("Worse"), OVER("Over limit"), NO_YESTERDAY("No yesterday"), LOCKED("Projections locked")
+        BETTER("Better"), SAME("Same"), WORSE("Worse"), OVER("Over limit"), NO_YESTERDAY("No yesterday"), FEW("Under 5 reels"),
+        STREAK_BROKEN("Streak broken"), DAY_ONE("Day 1"), WEEK_MORE("Week: more"), WEEK_SAME("Week: same"), LOCKED("Projections locked")
     }
 
     // --- small builders ---
@@ -417,6 +454,49 @@ private class HourStrip(context: Context, private val b: Busiest) : View(context
             }
             r.set(h * (w + gap), 0f, h * (w + gap) + w, height.toFloat()); c.drawRoundRect(r, 3 * dp, 3 * dp, paint)
         }
+    }
+}
+
+/** Streak dots (spec §1): white = under, red = over, dashed = Notch off / no data, ring = today; day letters under. */
+private class StreakDots(context: Context, private val dots: List<Pair<LocalDate, StreakDot>>) : View(context) {
+    private val dp = resources.displayMetrics.density
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10 * dp; textAlign = Paint.Align.CENTER; typeface = StatsActivity.weight(800) }
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO } // the box's description covers it
+    override fun onDraw(c: Canvas) {
+        val r = 7 * dp
+        dots.forEachIndexed { i, (date, state) ->
+            val cx = i * 22 * dp + r; val cy = r
+            when (state) {
+                StreakDot.UNDER -> { fill.color = Color.WHITE; c.drawCircle(cx, cy, r, fill) }
+                StreakDot.OVER -> { fill.color = StatsActivity.RED; c.drawCircle(cx, cy, r, fill) }
+                StreakDot.OFF -> {
+                    ring.strokeWidth = 1.5f * dp; ring.color = Color.parseColor("#555555"); ring.pathEffect = DashPathEffect(floatArrayOf(2 * dp, 2 * dp), 0f)
+                    c.drawCircle(cx, cy, r - .75f * dp, ring)
+                }
+                StreakDot.TODAY -> { ring.strokeWidth = 2 * dp; ring.color = Color.WHITE; ring.pathEffect = null; c.drawCircle(cx, cy, r - dp, ring) }
+            }
+            letter.color = if (state == StreakDot.TODAY) Color.WHITE else StatsActivity.TERTIARY
+            c.drawText(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.ENGLISH), cx, 2 * r + 6 * dp + 10 * dp, letter)
+        }
+    }
+}
+
+/** Week-over-week badge (spec §3): #1A1A1A circle with a white arrow, down = fewer. */
+private class ArrowBadge(context: Context, private val down: Boolean) : View(context) {
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A1A1A") }
+    private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val path = Path().apply { moveTo(8f, 3f); lineTo(8f, 13f); moveTo(3.5f, 8.5f); lineTo(8f, 13f); lineTo(12.5f, 8.5f) }
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    override fun onDraw(c: Canvas) {
+        c.drawCircle(width / 2f, height / 2f, width / 2f, bg)
+        val s = resources.displayMetrics.density
+        c.save(); c.translate(width / 2f - 8 * s, height / 2f - 8 * s); c.scale(s, s)
+        if (!down) c.scale(1f, -1f, 8f, 8f)
+        c.drawPath(path, arrow); c.restore()
     }
 }
 

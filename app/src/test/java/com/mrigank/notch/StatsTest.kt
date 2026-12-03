@@ -199,13 +199,12 @@ class StatsTest {
         assertEquals(MoodSituation.BETTER, moodSituation(33, 50, 41))
         assertEquals(MoodSituation.BETTER, moodSituation(9, 50, 10))   // exactly 10% fewer
         assertEquals(MoodSituation.SAME, moodSituation(33, 50, 31))
-        assertEquals(MoodSituation.SAME, moodSituation(0, 50, 0))
         assertEquals(MoodSituation.WORSE, moodSituation(11, 50, 10))   // exactly 10% more
-        assertEquals(MoodSituation.WORSE, moodSituation(3, 50, 0))
+        assertEquals(MoodSituation.WORSE, moodSituation(6, 50, 0))     // 5+ today vs 0 (P71)
         assertEquals(MoodSituation.WORSE, moodSituation(33, 50, 22))
         assertEquals(MoodSituation.OVER, moodSituation(51, 50, 38))
         assertEquals(MoodSituation.OVER, moodSituation(51, 50, null))
-        assertEquals(MoodSituation.NO_YESTERDAY, moodSituation(33, 50, null))
+        assertEquals(MoodSituation.NO_COMPARISON, moodSituation(33, 50, null))
     }
 
     @Test fun `line of the day never repeats on consecutive days and holds all day`() {
@@ -219,5 +218,66 @@ class StatsTest {
 
     @Test fun `hour labels`() {
         assertEquals(listOf("12 am", "1 am", "11 am", "12 pm", "1 pm", "11 pm"), listOf(0, 1, 11, 12, 13, 23).map(::hourLabel))
+    }
+
+    // --- P71: no comparison under 5 reels ---
+    @Test fun `no comparison while both today and yesterday-by-now are under 5 reels`() {
+        assertEquals(MoodSituation.NO_COMPARISON, moodSituation(3, 50, 4))
+        assertEquals(MoodSituation.NO_COMPARISON, moodSituation(0, 50, 0))
+        assertEquals(MoodSituation.NO_COMPARISON, moodSituation(4, 50, 0))
+        assertEquals(MoodSituation.WORSE, moodSituation(5, 50, 0))       // today reached 5
+        assertEquals(MoodSituation.BETTER, moodSituation(1, 50, 5))      // yesterday-by-now reached 5
+        assertEquals(MoodSituation.SAME, moodSituation(5, 50, 5))
+        assertEquals(5, LimitRules.COMPARE_MIN_REELS)
+    }
+
+    // --- step c: streak and week-over-week ---
+    private fun counts(vararg byBack: Pair<Int, Int>) = byBack.map { (b, n) -> yt(b, 60, n) }
+
+    @Test fun `streak counts finished days under their own limit, off days neither count nor break`() {
+        // back 1: 40/50 ok, 2: off, 3: 30 vs its limit 30 ok (equal is not over), 4: 60/50 over
+        val s = Stats(counts(1 to 40, 3 to 30, 4 to 60, 0 to 99), setOf(day(0), day(1), day(3), day(4)), today, "2026-12-04",
+            mapOf(day(1) to 50, day(3) to 30, day(4) to 50), todayLimit = 50).streak()
+        assertEquals(2, s.days); assertEquals(false, s.broken)
+        assertEquals("2 days", s.headline); assertEquals("under 50 in a row", s.sub)
+        assertEquals(listOf(StreakDot.OFF, StreakDot.OFF, StreakDot.OVER, StreakDot.UNDER, StreakDot.OFF, StreakDot.UNDER, StreakDot.TODAY),
+            s.dots.map { it.second })
+    }
+
+    @Test fun `yesterday over the limit breaks the streak`() {
+        val s = Stats(counts(1 to 51, 2 to 10), setOf(day(1), day(2)), today, "2026-12-04", todayLimit = 50).streak()
+        assertEquals(0, s.days); assertEquals(true, s.broken)
+        assertEquals("0 days", s.headline); assertEquals("Streak's gone. Tomorrow's a clean slate.", s.sub)
+    }
+
+    @Test fun `day 1 is a streak of 0 that isn't broken, and today never counts`() {
+        val s = Stats(counts(0 to 99), setOf(day(0)), today, today.toString(), todayLimit = 50).streak()
+        assertEquals(0, s.days); assertEquals(false, s.broken)
+        assertEquals(List(6) { StreakDot.OFF } + StreakDot.TODAY, s.dots.map { it.second })
+        assertEquals("1 day", Stats(counts(1 to 1), setOf(day(1)), today, "2026-12-04").streak().headline)
+    }
+
+    @Test fun `streak stops at data starts`() {
+        assertEquals(1, Stats(counts(1 to 1, 2 to 1, 3 to 1), setOf(day(1), day(2), day(3)), today, day(1)).streak().days)
+    }
+
+    @Test fun `week over week compares reels per day with data, ended days only`() {
+        val thisWeek = (1..7).map { it to 40 }; val lastWeek = (8..14).map { it to 50 }
+        val active = (1..14).map(::day).toSet() + day(0)
+        val w = Stats(counts(*(thisWeek + lastWeek + (0 to 500)).toTypedArray()), active, today, "2026-11-01").weekOverWeek()!!
+        assertEquals(20, w.percent); assertEquals(true, w.fewer)
+        assertEquals("20% fewer reels", w.headline); assertEquals("a day than last week", w.sub)
+        val up = Stats(counts(*(thisWeek.map { it.first to 60 } + lastWeek).toTypedArray()), active, today, "2026-11-01").weekOverWeek()!!
+        assertEquals("20% more reels", up.headline)
+    }
+
+    @Test fun `week over week ignores off days, needs 3 data days per week, and says same at 0 percent`() {
+        // this week: only 3 data days (off days excluded from the average), last week 3 data days
+        val w = Stats(counts(1 to 30, 2 to 30, 3 to 30, 8 to 30, 9 to 30, 10 to 31), (listOf(1, 2, 3, 8, 9, 10)).map(::day).toSet(), today, "2026-11-01").weekOverWeek()!!
+        assertEquals(1, w.percent)
+        val same = Stats(counts(1 to 100, 2 to 100, 3 to 100, 8 to 100, 9 to 100, 10 to 100), (listOf(1, 2, 3, 8, 9, 10)).map(::day).toSet(), today, "2026-11-01").weekOverWeek()!!
+        assertEquals("About the same as last week", same.headline); assertNull(same.sub)
+        assertNull(Stats(counts(1 to 30, 2 to 30, 8 to 30, 9 to 30, 10 to 30), (listOf(1, 2, 8, 9, 10)).map(::day).toSet(), today, "2026-11-01").weekOverWeek())
+        assertNull(Stats(counts(1 to 30, 2 to 30, 3 to 30), (listOf(1, 2, 3, 8, 9, 10)).map(::day).toSet(), today, "2026-11-01").weekOverWeek()) // last week all 0
     }
 }

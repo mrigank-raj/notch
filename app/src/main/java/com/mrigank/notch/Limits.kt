@@ -18,6 +18,9 @@ object LimitRules {
     const val EYE_ROLL_ABOVE_PCT = 100   // Eye-roll above 100% up to and including 125%
     const val ANGRY_ABOVE_PCT = 125      // Angry above 125%
 
+    /** Stats mood line: better/same/worse only once today or yesterday-by-this-time has at least this many reels (P71). */
+    const val COMPARE_MIN_REELS = 5
+
     fun inRange(n: Int) = n in MIN..MAX
 
     /** E19: lowercase, drop everything except letters/digits/spaces, collapse spaces, trim. */
