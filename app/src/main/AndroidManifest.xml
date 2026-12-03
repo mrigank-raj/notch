@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- P5, P21: the once-a-day broken-detection notification. Runtime permission on Android 13+, asked in onboarding (M8, E25). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- P76 (OQ-42 b): one-tap "let Notch run in the background" dialog in onboarding. Switch to the settings list if Notch is ever on Google Play. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:allowBackup="false"
@@ -12,9 +14,9 @@
         android:label="@string/app_name"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
-        <!-- M1: the debug screen is the launcher. Hidden in M8 (OQ-17). -->
+        <!-- M8: the stats screen is the launcher; it sends first-time users to onboarding (P76). -->
         <activity
-            android:name=".DebugActivity"
+            android:name=".StatsActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -23,7 +25,12 @@
         </activity>
 
         <activity
-            android:name=".StatsActivity"
+            android:name=".OnboardingActivity"
+            android:exported="false" />
+
+        <!-- Hidden debug screen: long-press "Notch" on the stats screen (E12). -->
+        <activity
+            android:name=".DebugActivity"
             android:exported="false" />
 
         <activity

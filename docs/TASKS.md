@@ -188,11 +188,12 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 
 ## M8: Onboarding
 
-- [ ] 7 screens: the 6 from `context.md` plus notifications as step 6 (P21)
-- [ ] Deep links: App info, Accessibility settings, battery optimisation; notification permission prompt
-- [ ] Final step completes when the pill appears
-- [ ] Launcher goes to onboarding the first time, then stats. Debug screen opens by long-pressing the title (E12).
-- [ ] Skip steps that don't apply (E11, P21)
+- [x] Screens per P76 (accessibility first; "Android blocked it?" only when still off; battery; notifications; test) (E85)
+- [x] Deep links: App info, Accessibility settings, one-tap battery dialog (OQ-42 b); notification permission prompt
+- [x] Final step completes when the pill appears
+- [x] Launcher goes to onboarding the first time, then stats. Debug screen opens by long-pressing the title (E12); debug "Show onboarding"
+- [x] Skip steps that don't apply (E11, P21); unit tests for the plan, the blocked detour and the limit picker
+- [ ] Fresh sideload test on the owner's phone (P76, OQ-44): uninstall, install from Files, walk through, check the v2 tables and DATA_STARTS
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.
 
@@ -205,7 +206,8 @@ Run this for every APK that leaves your phone, whatever the milestone.
   - "shows your count at the top of the screen": is the pill built? (M4)
   - "does not read your messages": does the code read text only where E24 allows?
   - "collect personal data": does the debug log record which apps are opened (removed in M2)? Are channel handles, titles and reel IDs kept **only in memory** (at most the last identity or its hash), and never in the database, files, logcat or the debug log? Only counts and times stored (P34).
-  - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest (expected permissions: `VIBRATE` only, E60); `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
+  - "send anything off your phone / everything stays on this device": no `INTERNET` permission in the merged manifest (expected permissions: `VIBRATE`, `POST_NOTIFICATIONS` (E83), `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (E85)); `allowBackup="false"`; `dataExtractionRules` excludes everything (M2+)
 - [ ] Event batching is set to its final value (E28/E32), and debug identity logging contains no text.
 - [x] ~~Remove the temporary "Pill offset" slider~~ Removed (P64).
+- [ ] If Notch is ever published on Google Play: replace the one-tap battery dialog (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) with opening the battery optimisation list (OQ-42 option a), since Play restricts that permission (P76).
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.

@@ -44,6 +44,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private lateinit var timer: SessionTimer
     private lateinit var alerts: AlertStore
     private val watch = BrokenWatch(DetectionConfig.BROKEN_WINDOW_MS, DetectionConfig.BROKEN_MIN_SWIPES) // M7
+    private var pillUp = false // the pill is showing (to record each appearance once)
     private var anyScroll: String? = null // the front Instagram/YouTube app that scrolled since the last settle (M7, E17)
     private var todayTotal = 0     // pill number: today's total across surfaces (P3)
     // Screen on/off only TRIGGER an update; the pill reads the real state each time (E56). USER_PRESENT
@@ -155,9 +156,13 @@ class NotchAccessibilityService : AccessibilityService() {
         if (usable && surface != null) {
             timer.viewing(surface, now)
             pill.show(todayTotal, todayLimit(), pillTopPx())
+            if (!pillUp) { // onboarding's test step waits for this (M8, P76)
+                pillUp = true
+                getSharedPreferences(OnboardingActivity.PREFS, MODE_PRIVATE).edit().putLong(OnboardingActivity.PILL_SHOWN_AT, now).apply()
+            }
         } else {
             timer.stop(now)
-            pill.hide()
+            pill.hide(); pillUp = false
         }
     }
 

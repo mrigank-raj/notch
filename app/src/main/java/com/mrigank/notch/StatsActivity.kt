@@ -60,6 +60,8 @@ class StatsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The launcher (M8): onboarding until it's done once (P76, ends E4)
+        if (!sample && !OnboardingActivity.done(this)) { startActivity(Intent(this, OnboardingActivity::class.java)); finish(); return }
         column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -202,7 +204,10 @@ class StatsActivity : Activity() {
 
     private fun header(today: LocalDate) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(text("Notch", 18f, 900, PRIMARY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text("Notch", 18f, 900, PRIMARY).apply {
+            // Debug screen: long-press the title (E12)
+            setOnLongClickListener { startActivity(Intent(context, DebugActivity::class.java)); true }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addView(text(today.format(DAY_SHORT), 14f, 600, SECONDARY))
     }
 

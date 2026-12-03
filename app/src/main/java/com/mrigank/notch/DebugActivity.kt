@@ -69,6 +69,7 @@ class DebugActivity : Activity() {
             ))
             addView(preview)
             addView(row(
+                button("Show onboarding") { OnboardingActivity.restart(context) }, // P76
                 button("Refresh") { render() },
                 button("Copy") { copyLog() },
                 button("Clear") { DebugLog.clear(); render() },

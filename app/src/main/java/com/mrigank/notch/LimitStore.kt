@@ -15,6 +15,9 @@ class LimitStore(context: Context) {
         todayRaiseDate = prefs.getString(RAISE_DATE, null),
     ).normalized(date)
 
+    /** False until a limit has ever been saved (a fresh install): onboarding's first limit then applies right away. */
+    fun hasLimit() = prefs.contains(STANDING)
+
     fun save(s: LimitState) = prefs.edit()
         .putInt(STANDING, s.standing)
         .putInt(PENDING, s.pending ?: 0).putString(PENDING_FROM, s.pendingFrom)
