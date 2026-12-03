@@ -69,7 +69,8 @@ class DebugActivity : Activity() {
             ))
             addView(preview)
             addView(row(
-                button("Show onboarding") { OnboardingActivity.restart(context) }, // P76
+                button("Show onboarding") { OnboardingActivity.restart(context) }, // P76, P77
+                button("Onboarding preview") { OnboardingActivity.preview(context) }, // every screen, nothing stored
                 button("Refresh") { render() },
                 button("Copy") { copyLog() },
                 button("Clear") { DebugLog.clear(); render() },

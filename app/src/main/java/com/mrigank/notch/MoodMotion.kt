@@ -104,9 +104,14 @@ object MoodMotion {
                 browLY = by, browLRot = br, browRY = by, browRRot = -br) } }
     }
 
+    // Looking around (onboarding 3/3, P77 s-look): eyes wide, pupils up, glancing left then right every 3 s
+    private val lookX = track(3000, IO, 0 to 0, .3 to 0, .4 to -6, .6 to -6, .7 to 6, .9 to 6, 1 to 0)
+    private val lookY = track(3000, IO, 0 to -6, .3 to -6, .4 to -5, .6 to -5, .7 to -5, .9 to -5, 1 to -6)
+    fun lookAround(ms: Long) = EyePose.LOOK.copy(pupilX = lookX.at(ms), pupilY = lookY.at(ms))
+
     // Confused (stats screen, M7 alert; not a pill mood, P73): looks left, then right; one brow up, one down
-    private val lookX = track(3600, IO, 0 to -5, .3 to -5, .4 to 5, .7 to 5, .8 to -5, 1 to -5)
-    fun confused(ms: Long) = EyePose.CONFUSED.copy(pupilX = lookX.at(ms))
+    private val confusedX = track(3600, IO, 0 to -5, .3 to -5, .4 to 5, .7 to 5, .8 to -5, 1 to -5)
+    fun confused(ms: Long) = EyePose.CONFUSED.copy(pupilX = confusedX.at(ms))
 
     fun island(m: Mood, ms: Long): IslandPose = when (m) {
         Mood.UNBOTHERED -> breathe.at(ms).let { IslandPose(scaleX = it, scaleY = it) }

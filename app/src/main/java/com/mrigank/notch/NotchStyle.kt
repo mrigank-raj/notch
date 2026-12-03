@@ -61,10 +61,18 @@ abstract class StyledActivity : Activity() {
     private var pose: (Long) -> EyePose = { EyePose.static(Mood.SIDE_EYE) }
     private var staticPose = EyePose.static(Mood.SIDE_EYE)
     private var topInset = 0
+    private val overlays = mutableListOf<Pair<View, Int>>() // decorations placed like the eyes, with their top offset
+    /** Extra per-frame animation for the current screen (e.g. a spinner); also called once with t = 0 when still. */
+    protected var extraFrame: ((Long) -> Unit)? = null
     protected val density get() = resources.displayMetrics.density
 
     private val frame = object : Runnable {
-        override fun run() { eyes.pose = pose(SystemClock.uptimeMillis()); handler.postDelayed(this, 33) }
+        override fun run() {
+            val t = SystemClock.uptimeMillis()
+            if (eyes.visibility == View.VISIBLE) eyes.pose = pose(t)
+            extraFrame?.invoke(t)
+            handler.postDelayed(this, 33)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +91,7 @@ abstract class StyledActivity : Activity() {
                 topInset = top
                 scroll.setPadding(dp(28), top + dp(16), dp(28), bottom + dp(34))
                 (eyes.layoutParams as FrameLayout.LayoutParams).topMargin = top + dp(64); eyes.requestLayout()
+                overlays.forEach { (v, t) -> (v.layoutParams as FrameLayout.LayoutParams).topMargin = top + dp(t); v.requestLayout() }
                 insets
             }
         }
@@ -95,15 +104,25 @@ abstract class StyledActivity : Activity() {
     /** The peeking eyes' pose: animated, or [still] with Remove animations (P60). Null [still] hides them. */
     protected fun peek(still: EyePose?, animated: ((Long) -> EyePose)? = null) {
         eyes.visibility = if (still == null) View.GONE else View.VISIBLE
-        if (still == null) return
-        staticPose = still; pose = animated ?: { still }
+        if (still != null) { staticPose = still; pose = animated ?: { still } }
         startEyes()
     }
 
+    /** A decoration at the top right, like the eyes ([endDp] from the right edge, [topDp] below the status bar). */
+    protected fun overlay(v: View, wDp: Int, hDp: Int, topDp: Int, endDp: Int) {
+        root.addView(v, FrameLayout.LayoutParams(dp(wDp), dp(hDp), Gravity.TOP or Gravity.END).apply {
+            topMargin = topInset + dp(topDp); marginEnd = dp(endDp)
+        })
+        overlays += v to topDp
+    }
+
+    protected fun clearOverlays() { overlays.forEach { root.removeView(it.first) }; overlays.clear() }
+
     private fun startEyes() {
         handler.removeCallbacks(frame)
-        if (Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) eyes.pose = staticPose
-        else handler.post(frame)
+        if (Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) {
+            eyes.pose = staticPose; extraFrame?.invoke(0L)
+        } else handler.post(frame)
     }
 
     // --- building blocks ---

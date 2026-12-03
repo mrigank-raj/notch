@@ -202,7 +202,7 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 ## M8b: Onboarding, limit screen and day-one stats redesign (P77, P78; spec docs/design/ONBOARDING_LIMIT_DAYONE_SPEC.md)
 
 - [x] **a) Shared style pieces + daily limit screen + raise-today flow** (E89); default limit 100; Bricolage Grotesque bundled with its licence
-- [ ] **b) Onboarding** (3 screens + blocked + done), debug "Show onboarding"; replaces the P76 flow
+- [x] **b) Onboarding** (3 screens + blocked + done), debug "Show onboarding" + "Onboarding preview" (E90); replaces the P76 flow
 - [ ] **c) Day-one stats** (projection from day one, full-day average, guess reveal, streak/week/chart/when-and-where day-one wording) **+ asked-later cards** (battery, notifications, guess)
 
 ## Release checklist (before sharing any APK)

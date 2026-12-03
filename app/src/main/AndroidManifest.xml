@@ -26,7 +26,8 @@
 
         <activity
             android:name=".OnboardingActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <!-- Hidden debug screen: long-press "Notch" on the stats screen (E12). -->
         <activity
@@ -36,6 +37,7 @@
         <activity
             android:name=".LimitActivity"
             android:exported="false"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
         <service
