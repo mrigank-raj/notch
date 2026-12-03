@@ -193,7 +193,9 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 - [x] Final step completes when the pill appears
 - [x] Launcher goes to onboarding the first time, then stats. Debug screen opens by long-pressing the title (E12); debug "Show onboarding"
 - [x] Skip steps that don't apply (E11, P21); unit tests for the plan, the blocked detour and the limit picker
-- [ ] Fresh sideload test on the owner's phone (P76, OQ-44): uninstall, install from Files, walk through, check the v2 tables and DATA_STARTS
+- [x] Fresh install test on the owner's phone (P76, OQ-44; E86, E87): all 6 steps passed, v2 tables back, DATA_STARTS still 2026-12-04. Install from Files was blocked by Play Protect (OQ-45), so the laptop installed it and the "Android blocked it?" screen wasn't exercised
+- [ ] "Android blocked it?" screen on a real restricted install (needs OQ-45's route, or a phone without the Play Protect block)
+- [ ] Owner review and sign-off
 
 **How to test on the phone:** uninstall, then install the APK by sideloading (not from Studio) to trigger restricted settings. Go through all 7 steps, denying notifications once to check the app still works. Reopen the app: onboarding is not shown again.
 

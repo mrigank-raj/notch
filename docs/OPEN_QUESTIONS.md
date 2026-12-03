@@ -4,7 +4,9 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-None right now.
+| # | Question | Options | Recommended |
+|---|---|---|---|
+| OQ-45 | **Found in the M8 fresh-install test (E86):** on the owner's NP1 (Android 15, India), installing `Notch.apk` from the Files app showed Play Protect's "App blocked to protect your device". Google's enhanced fraud protection blocks sideloaded apps that request accessibility access when they come from a file manager, browser or messaging app (rolled out in India and some other countries). adb installs skip the check, so development never hit it. Friends who get the APK will likely be blocked too. How should Notch be shared? | (a) Tell users to turn off "Scan apps with Play Protect" for the install and back on after (a short guide before onboarding). (b) Publish through a store whose installs aren't blocked (e.g. Google Play; brings Play's accessibility-use review and the battery-permission change in the release checklist). (c) Owner-only for now; decide later. | Owner's call; (a) for friends in the short term |
 
 
 ## Later (v2)
