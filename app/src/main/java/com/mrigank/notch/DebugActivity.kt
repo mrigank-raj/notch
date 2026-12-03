@@ -59,6 +59,8 @@ class DebugActivity : Activity() {
             val preview = moodPreview().apply { visibility = View.GONE }
             addView(row(
                 button("Daily limit") { startActivity(Intent(context, LimitActivity::class.java)) },
+                button("Stats") { startActivity(Intent(context, StatsActivity::class.java)) },
+                button("Stats preview") { startActivity(Intent(context, StatsActivity::class.java).putExtra(StatsActivity.SAMPLE, true)) },
                 button("Mood preview") {
                     previewVisible = !previewVisible
                     preview.visibility = if (previewVisible) View.VISIBLE else View.GONE
@@ -151,7 +153,7 @@ class DebugActivity : Activity() {
         }
         addView(TextView(context).apply { text = "Limit-crossed card (spec §6)"; textSize = 13f; setTextColor(android.graphics.Color.WHITE) })
         addView(PeekCard(context).apply {
-            bindLimitCrossed(51, 50); setMood(Mood.EYE_ROLL, 0); eyes.pose = EyePose.static(Mood.EYE_ROLL)
+            bindLimitCrossed(51, 50, 23); setMood(Mood.EYE_ROLL, 0); eyes.pose = EyePose.static(Mood.EYE_ROLL)
             previewCard = this
         }, LinearLayout.LayoutParams((300 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (4 * dp).toInt() })
     }

@@ -232,9 +232,9 @@ class PeekCard(context: Context) : LinearLayout(context) {
         addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (4 * dp).toInt()).apply { topMargin = (8 * dp).toInt() })
     }
 
-    /** Tap-to-peek content (spec §5; minutes omitted until M6, P58). */
-    fun bind(count: Int, limit: Int) {
-        val (l1, l2) = peekLines(count, limit)
+    /** Tap-to-peek content (spec §5). [minutes] = today's tracked time. */
+    fun bind(count: Int, limit: Int, minutes: Int) {
+        val (l1, l2) = peekLines(count, limit, minutes)
         line.text = l1; details.text = l2
         bar.fill = peekFill(count, limit)
         bar.fillColor = if (moodFor(count, limit) == Mood.ANGRY) Color.parseColor("#FF453A") else Color.WHITE
@@ -242,8 +242,8 @@ class PeekCard(context: Context) : LinearLayout(context) {
     }
 
     /** Limit-crossed content (spec §6): 2dp white border, full white bar; the caller sets the Eye-roll mood. */
-    fun bindLimitCrossed(count: Int, limit: Int) {
-        val (l1, l2) = limitCrossedLines(count, limit)
+    fun bindLimitCrossed(count: Int, limit: Int, minutes: Int) {
+        val (l1, l2) = limitCrossedLines(count, limit, minutes)
         line.text = l1; details.text = l2
         bar.fill = 1f; bar.fillColor = Color.WHITE
         bg.setStroke((2 * dp).toInt(), Color.WHITE)

@@ -25,6 +25,9 @@ object DetectionConfig {
      *  look again after this delay before deciding the user stayed (E55). */
     const val LEFT_RECHECK_MS = 500L
 
+    /** Viewer time pauses after this long with no swipe; the time up to the pause counts (L22, P4). */
+    const val SESSION_IDLE_MS = 120_000L
+
     /**
      * A settled burst is a real page jump if its largest single scroll delta on the swipe source is at least this
      * fraction of the full screen height (P42). Only used while identity is missing.

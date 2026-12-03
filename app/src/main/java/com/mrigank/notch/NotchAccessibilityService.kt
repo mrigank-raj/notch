@@ -19,9 +19,11 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
- * Counts reels in the Instagram app, YouTube app and Chrome, saves daily totals (M2), and shows the pill (M4).
+ * Counts reels in the Instagram app, YouTube app and Chrome, saves daily totals (M2), shows the pill (M4) and
+ * tracks viewer time (M6).
  * Flow: events → settle (apps) or url bar change (Chrome) → read viewer → DetectionEngine → DayStore + pill.
  */
 class NotchAccessibilityService : AccessibilityService() {
@@ -39,6 +41,7 @@ class NotchAccessibilityService : AccessibilityService() {
     private var lastSnapshotAt = 0L
     private lateinit var pill: PillOverlay
     private lateinit var settings: LimitStore
+    private lateinit var timer: SessionTimer
     private var todayTotal = 0     // pill number: today's total across surfaces (P3)
     // Screen on/off only TRIGGER an update; the pill reads the real state each time (E56). USER_PRESENT
     // was not delivered reliably on NP1, so unlocking is picked up via the window-list change it causes.
@@ -48,6 +51,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
     private val settled = Runnable {
         val jump = if (Build.VERSION.SDK_INT >= 28) burstMaxJump >= pageJumpPx else anySwipeScroll
+        if (anySwipeScroll) timer.swipe(System.currentTimeMillis())
         if (anySwipeScroll) DebugLog.add("settled: maxJump=${burstMaxJump}px (page jump if >= ${pageJumpPx}px) -> ${if (jump) "JUMP" else "no jump"}")
         burstMaxJump = 0; anySwipeScroll = false
         settlePkg?.let { observeApp(it, jump) }
@@ -57,7 +61,10 @@ class NotchAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply { notificationTimeout = DetectionConfig.EVENT_NOTIFICATION_TIMEOUT_MS }
         store = DayStore.get(this)
-        pill = PillOverlay(this)
+        timer = SessionTimer(DetectionConfig.SESSION_IDLE_MS, ZoneId.systemDefault()) { date, surface, seconds ->
+            store.addSeconds(date, surface, seconds)
+        }
+        pill = PillOverlay(this) { minutesToday() }
         settings = LimitStore(this)
         val screen = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screen, RECEIVER_NOT_EXPORTED)
@@ -115,11 +122,28 @@ class NotchAccessibilityService : AccessibilityService() {
         updatePill()
     }
 
-    /** Pill on while any viewer is open and the screen is on and unlocked (L14, P19, P27, E56). */
+    /**
+     * Pill on while any viewer is open and the screen is on and unlocked (L14, P19, P27, E56).
+     * The viewer timer follows the same condition (L22): it stops on screen off, lock or leaving the viewer.
+     */
     private fun updatePill() {
         val usable = getSystemService(PowerManager::class.java).isInteractive &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        if (usable && engine.viewerOpen) pill.show(todayTotal, todayLimit(), pillTopPx()) else pill.hide()
+        val surface = engine.openApp ?: Surface.CHROME.takeIf { engine.chromeOpen }
+        val now = System.currentTimeMillis()
+        if (usable && surface != null) {
+            timer.viewing(surface, now)
+            pill.show(todayTotal, todayLimit(), pillTopPx())
+        } else {
+            timer.stop(now)
+            pill.hide()
+        }
+    }
+
+    /** Today's tracked minutes for the peek and limit-crossed cards, including the running part (P58). */
+    private fun minutesToday(): Int {
+        timer.flush(System.currentTimeMillis())
+        return roundMinutes(store.seconds(LocalDate.now().toString()))
     }
 
     /** Read the app viewer and feed the engine. Re-checks while a missing identity may still be loading (E36). */
@@ -190,6 +214,7 @@ class NotchAccessibilityService : AccessibilityService() {
         store.increment(today, surface)
         todayTotal = store.counts(today).values.sum()
         DebugLog.add("COUNT +1 ${surface.key} (today: $todayTotal)")
+        timer.swipe(System.currentTimeMillis()) // a new reel is a swipe (Chrome has no scroll signal)
         // Nudge only from a counted reel, so never while inside Notch (P14). Once per limit value per day (E23).
         val limit = todayLimit()
         if (shouldNudge(todayTotal, limit, settings.nudged(today))) {
@@ -301,7 +326,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        if (::pill.isInitialized) { pill.destroy(); unregisterReceiver(screenReceiver) }
+        if (::pill.isInitialized) { timer.stop(System.currentTimeMillis()); pill.destroy(); unregisterReceiver(screenReceiver) }
         running = false
         DebugLog.add("service destroyed")
         super.onDestroy()

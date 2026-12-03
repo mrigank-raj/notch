@@ -19,7 +19,7 @@ import android.widget.FrameLayout
  * Step c: the pill's own bounds take taps (P56) and open the peek card for 1.5 s (spec §5); everything outside the
  * window still passes through (FLAG_NOT_TOUCH_MODAL). The transparent margin also catches touches (P59).
  */
-class PillOverlay(private val service: AccessibilityService) {
+class PillOverlay(private val service: AccessibilityService, private val minutesToday: () -> Int) {
 
     // --- Margins (P59). Position comes from the caller: content top + per-surface gap (P64, DetectionConfig) ---
     private val dp = service.resources.displayMetrics.density
@@ -98,7 +98,7 @@ class PillOverlay(private val service: AccessibilityService) {
         if (!nudging) card.setMood(mood, now) // the limit-crossed card keeps its Eye-roll eyes
         pill.count.text = count.toString()
         pill.contentDescription = "Notch: $count reels today. Tap to see details." // spec §8
-        if (expanded && !nudging) card.bind(count, limit)
+        if (expanded && !nudging) card.bind(count, limit, minutesToday())
         val wasShown = shown
         if (!shown) {
             wm.addView(window, params()); shown = true
@@ -121,7 +121,7 @@ class PillOverlay(private val service: AccessibilityService) {
         show(count, limit, pillTopPx)
         nudging = true
         expanded = true
-        card.bindLimitCrossed(count, limit)
+        card.bindLimitCrossed(count, limit, minutesToday())
         card.setMood(Mood.EYE_ROLL, SystemClock.uptimeMillis())
         if (reducedMotion()) card.showStatic() else card.tick(SystemClock.uptimeMillis())
         pill.visibility = View.GONE; card.visibility = View.VISIBLE
@@ -142,7 +142,7 @@ class PillOverlay(private val service: AccessibilityService) {
         handler.removeCallbacks(collapse)
         if (!expanded) {
             expanded = true
-            card.bind(lastCount, lastLimit)
+            card.bind(lastCount, lastLimit, minutesToday())
             if (reducedMotion()) card.showStatic() else card.tick(SystemClock.uptimeMillis())
             pill.visibility = View.GONE; card.visibility = View.VISIBLE
             springOpen()

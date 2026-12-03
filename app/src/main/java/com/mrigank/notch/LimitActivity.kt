@@ -52,10 +52,10 @@ class LimitActivity : Activity() {
         val pad = (16 * resources.displayMetrics.density).toInt()
 
         status = text(18f)
-        everyDayInput = number()
+        everyDayInput = number().apply { contentDescription = "Every day limit" }
         everyDayResult = text(14f)
-        todayInput = number()
-        phraseInput = EditText(this).apply { hint = "Type: ${LimitRules.RAISE_PHRASE}"; isSingleLine = true }
+        todayInput = number().apply { contentDescription = "Today only limit" }
+        phraseInput = EditText(this).apply { hint = "Type: ${LimitRules.RAISE_PHRASE}"; isSingleLine = true; contentDescription = "Raise phrase" }
         waitText = text(14f)
         todayResult = text(14f)
         raiseButton = button("Raise for today") { raiseToday() }

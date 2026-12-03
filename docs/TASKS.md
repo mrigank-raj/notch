@@ -144,18 +144,20 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 
 **M5b status:** done, signed off 2026-12-03 (P67).
 
-**M5 on-phone limit tests** (above) are still pending; they'll be re-run with the new pill.
+**M5 on-phone limit tests** (E75): range, lowering, raising from tomorrow, the 30s wait and its restart, wrong and right phrase all passed over Wi-Fi. Still to run: "not a raise", lowering cancels today's raise, restore to 50 (the phone dropped off Wi-Fi).
 
 ## M6: Stats screen
 
-- [ ] Stats, trends and projections read only rows dated on or after `DayStore.DATA_STARTS` (2026-12-04), heartbeat days included (P65)
-- [ ] Session timer (screen off, idle, viewer close)
-- [ ] Time per day per surface in `DayStore`
-- [ ] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range
-- [ ] Restore the minutes in the pill's peek and limit-crossed lines ("about {min} min") now that time is tracked (P58)
-- [ ] Service-off banner on the home/stats screen with a "Fix" button that opens Accessibility settings (P39). No background notification check (E46)
-- [ ] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17)
-- [ ] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked
+- [x] Stats, trends and projections read only rows dated on or after `DayStore.DATA_STARTS` (2026-12-04), heartbeat days included (P65)
+- [x] Session timer (screen off, idle, viewer close) → `SessionTimer` (E74)
+- [x] Time per day per surface in `DayStore`
+- [x] Stats screen: today (count, time, per-app split), trend chart for count and time with a 7/30 toggle, per-app split for the range (E73)
+- [x] Restore the minutes in the pill's peek and limit-crossed lines ("about {min} min") now that time is tracked (P58)
+- [x] Service-off banner on the home/stats screen with a "Fix" button that opens Accessibility settings (P39). No background notification check (E46)
+- [x] Projections: locked under 3 completed days, "Based on N days" for 3–6, 7-day average after that; the two fixed lines (P16, P17, E72)
+- [x] JUnit tests: 2 hrs/day → 730 hrs, 46 waking days, 15.2 waking months; the unlock and N-days rules; zero days with a heartbeat count as 0; days without a heartbeat are excluded; exclusions below 3 days keep projections locked; DATA_STARTS; timer idle, resume, midnight split (18 new; 62 total)
+- [ ] Installed and screenshotted on the phone
+- [ ] Owner review and on-phone test (below)
 
 **How to test on the phone:** watch reels for about 5 minutes with a stopwatch running. Stats time should be within about 10s. Leave a reel playing untouched for 3 minutes: the timer stops at about 2 minutes, and those 2 minutes are counted. On day 1 the projections say "Projections unlock after 3 days". Check the numbers against a hand calculation once they unlock.
 

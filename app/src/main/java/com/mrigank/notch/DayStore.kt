@@ -26,6 +26,27 @@ class DayStore private constructor(context: Context) : SQLiteOpenHelper(context,
         execSQL("UPDATE day SET count = count + 1 WHERE date = ? AND surface = ?", arrayOf(date, surface.key))
     }
 
+    /** +[seconds] of viewer time for [surface] on [date] (L25). */
+    fun addSeconds(date: String, surface: Surface, seconds: Int) = writableDatabase.run {
+        execSQL("INSERT OR IGNORE INTO day (date, surface) VALUES (?, ?)", arrayOf(date, surface.key))
+        execSQL("UPDATE day SET seconds = seconds + ? WHERE date = ? AND surface = ?", arrayOf<Any>(seconds, date, surface.key))
+    }
+
+    fun seconds(date: String): Int =
+        readableDatabase.rawQuery("SELECT COALESCE(SUM(seconds), 0) FROM day WHERE date = ?", arrayOf(date)).use { c -> c.moveToFirst(); c.getInt(0) }
+
+    /** Every row. Tiny (at most 3 per day); [Stats] filters by DATA_STARTS. */
+    fun rows(): List<DayRow> =
+        readableDatabase.rawQuery("SELECT date, surface, count, seconds FROM day", null).use { c ->
+            buildList {
+                while (c.moveToNext()) Surface.entries.firstOrNull { it.key == c.getString(1) }
+                    ?.let { add(DayRow(c.getString(0), it, c.getInt(2), c.getInt(3))) }
+            }
+        }
+
+    fun activeDays(): Set<String> =
+        readableDatabase.rawQuery("SELECT date FROM active_day", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+
     fun markActive(date: String) =
         writableDatabase.execSQL("INSERT OR IGNORE INTO active_day (date) VALUES (?)", arrayOf(date))
 

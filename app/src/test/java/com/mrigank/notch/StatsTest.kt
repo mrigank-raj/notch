@@ -1,0 +1,139 @@
+package com.mrigank.notch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+class StatsTest {
+    private val today = LocalDate.parse("2026-12-20")
+    private fun day(back: Int) = today.minusDays(back.toLong()).toString()
+    private fun yt(back: Int, seconds: Int, count: Int = 10) = DayRow(day(back), Surface.YOUTUBE, count, seconds)
+    private fun stats(rows: List<DayRow>, activeBack: List<Int>, starts: String = "2026-12-04") =
+        Stats(rows, activeBack.map(::day).toSet(), today, starts)
+
+    // --- projections (P16, P17, P23, E21, E22) ---
+    @Test fun `2 hours a day gives 730 hours, 46 waking days, 15_2 waking months`() {
+        val p = stats((1..7).map { yt(it, 7200) }, (1..7).toList()).projection()!!
+        assertEquals("At this pace: 730 hours a year, about 46 waking days.", p.yearLine)
+        assertEquals("Over 10 years, that's 15.2 waking months of your life.", p.tenYearLine)
+        assertNull(p.basedOn)
+    }
+
+    @Test fun `locked under 3 ended days, today never counts`() {
+        assertNull(stats(listOf(yt(0, 7200), yt(1, 7200), yt(2, 7200)), listOf(0, 1, 2)).projection())
+        assertEquals("Based on 3 days", stats(emptyList(), listOf(0, 1, 2, 3)).projection()!!.basedOn)
+    }
+
+    @Test fun `3 to 6 days average what exists and say so`() {
+        val p = stats(listOf(yt(1, 3600), yt(2, 7200), yt(3, 10800)), listOf(1, 2, 3)).projection()!!
+        assertEquals(2.0, p.hoursPerDay, 1e-9)
+        assertEquals("Based on 3 days", p.basedOn)
+        assertEquals("Based on 6 days", stats(emptyList(), (1..6).toList()).projection()!!.basedOn)
+    }
+
+    @Test fun `7 or more days use the last 7`() {
+        // 7 recent days at 1 h, an older day at 10 h that must be left out
+        val p = stats((1..7).map { yt(it, 3600) } + yt(8, 36000), (1..8).toList()).projection()!!
+        assertEquals(7, p.days)
+        assertEquals(1.0, p.hoursPerDay, 1e-9)
+    }
+
+    @Test fun `zero-reel days with a heartbeat count as 0`() {
+        val p = stats(listOf(yt(1, 7200)), listOf(1, 2, 3)).projection()!! // days 2 and 3: service ran, nothing watched
+        assertEquals(7200 / 3600.0 / 3, p.hoursPerDay, 1e-9)
+    }
+
+    @Test fun `days without a heartbeat are left out, not counted as 0`() {
+        val p = stats(listOf(yt(1, 7200), yt(3, 7200), yt(5, 7200)), listOf(1, 3, 5)).projection()!! // 2 and 4 missing
+        assertEquals(3, p.days)
+        assertEquals(2.0, p.hoursPerDay, 1e-9)
+    }
+
+    @Test fun `exclusions that leave fewer than 3 days keep projections locked`() {
+        assertNull(stats(listOf(yt(1, 7200), yt(5, 7200)), listOf(1, 5)).projection())
+    }
+
+    // --- data starts (P65) ---
+    @Test fun `rows and heartbeat days before data starts are ignored`() {
+        val starts = day(2) // only days 2 and 1 are on or after it, so still locked
+        val s = stats((1..10).map { yt(it, 7200) }, (1..10).toList(), starts)
+        assertNull(s.projection())
+        assertEquals(20, s.split(today.minusDays(29)).getValue(Surface.YOUTUBE).count)
+        val t = s.trend(7)
+        assertEquals(listOf(null, null, null, null, 10, 10, null), t.map { it.count }) // today: no heartbeat, no rows
+    }
+
+    @Test fun `before data starts nothing has started`() {
+        assertEquals(false, Stats(emptyList(), emptySet(), LocalDate.parse("2026-12-03"), "2026-12-04").started)
+        assertEquals(true, Stats(emptyList(), emptySet(), LocalDate.parse("2026-12-04"), "2026-12-04").started)
+    }
+
+    // --- trend and split (P15, P18, E73) ---
+    @Test fun `trend shows 0 for a heartbeat day with no reels and a gap for a day without one`() {
+        val t = stats(listOf(yt(0, 600, 5)), listOf(0, 2)).trend(3)
+        assertEquals(listOf(today.minusDays(2), today.minusDays(1), today), t.map { it.date })
+        assertEquals(listOf(0, null, 5), t.map { it.count })
+        assertEquals(listOf(0, null, 600), t.map { it.seconds })
+    }
+
+    @Test fun `split sums each app over the range`() {
+        val rows = listOf(yt(0, 60, 3), yt(1, 120, 4), yt(9, 999, 99), DayRow(day(0), Surface.CHROME, 2, 30))
+        val s = stats(rows, listOf(0, 1, 9)).split(today.minusDays(6))
+        assertEquals(AppTotal(7, 180), s[Surface.YOUTUBE])
+        assertEquals(AppTotal(2, 30), s[Surface.CHROME])
+        assertEquals(AppTotal(0, 0), s[Surface.INSTAGRAM])
+    }
+
+    @Test fun `durations round to whole minutes`() {
+        assertEquals("0 min", formatDuration(29))
+        assertEquals("1 min", formatDuration(30))
+        assertEquals("59 min", formatDuration(3569))
+        assertEquals("1 h 5 min", formatDuration(3900))
+    }
+
+    // --- session timer (L22, P4, E9) ---
+    private val credited = mutableMapOf<String, Int>()
+    private val timer = SessionTimer(120_000L, ZoneOffset.UTC) { d, s, secs ->
+        assertEquals(Surface.YOUTUBE, s); credited.merge(d, secs, Int::plus)
+    }
+    private val t0 = LocalDate.parse("2026-12-10").atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + 3_600_000 // 01:00
+
+    @Test fun `timer counts while viewing with swipes`() {
+        timer.viewing(Surface.YOUTUBE, t0); timer.swipe(t0 + 30_000); timer.swipe(t0 + 60_000); timer.stop(t0 + 65_500)
+        assertEquals(65, credited["2026-12-10"])
+    }
+
+    @Test fun `no swipe for 2 minutes pauses the timer and those 2 minutes count`() {
+        timer.viewing(Surface.YOUTUBE, t0); timer.stop(t0 + 300_000)
+        assertEquals(120, credited["2026-12-10"])
+    }
+
+    @Test fun `a swipe after an idle pause resumes from the swipe`() {
+        timer.viewing(Surface.YOUTUBE, t0)
+        timer.swipe(t0 + 200_000)                // paused at 120 s, resumes at 200 s
+        timer.viewing(Surface.YOUTUBE, t0 + 210_000) // pill updates while running change nothing
+        timer.stop(t0 + 230_000)
+        assertEquals(150, credited["2026-12-10"])
+    }
+
+    @Test fun `screen off stops, screen on starts again`() {
+        timer.viewing(Surface.YOUTUBE, t0); timer.stop(t0 + 10_000)
+        timer.viewing(Surface.YOUTUBE, t0 + 60_000); timer.stop(t0 + 70_000)
+        assertEquals(20, credited["2026-12-10"])
+    }
+
+    @Test fun `repeated flushes keep sub-second remainders`() {
+        timer.viewing(Surface.YOUTUBE, t0)
+        for (i in 1..20) timer.flush(t0 + i * 500L) // 20 x 0.5 s
+        assertEquals(10, credited["2026-12-10"])
+    }
+
+    @Test fun `a session across midnight is split across the two days`() {
+        val nearMidnight = t0 + 23 * 3_600_000L - 30_000 // 23:59:30
+        timer.viewing(Surface.YOUTUBE, nearMidnight); timer.swipe(nearMidnight + 60_000); timer.stop(nearMidnight + 75_000)
+        assertEquals(30, credited["2026-12-10"])
+        assertEquals(45, credited["2026-12-11"])
+    }
+}

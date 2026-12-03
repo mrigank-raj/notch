@@ -98,14 +98,14 @@ class LimitsTest {
         assertTrue(shouldNudge(10, 5, emptySet()))
     }
 
-    // --- tap to peek copy (spec §5, P58: minutes omitted until M6) ---
-    @Test fun `peek lines for each mood match the spec examples without minutes`() {
-        assertEquals("12. Cute." to "12 of 50 today", peekLines(12, 50))
-        assertEquals("31. I see you." to "31 of 50 today", peekLines(31, 50))
-        assertEquals("44 of 50. Really?" to "6 left", peekLines(44, 50))
-        assertEquals("50 of 50. Really?" to "0 left", peekLines(50, 50))
-        assertEquals("59. Sure, one more." to "9 over", peekLines(59, 50))
-        assertEquals("78. Put. It. Down." to "28 over", peekLines(78, 50))
+    // --- tap to peek copy (spec §5, minutes restored in M6, P58) ---
+    @Test fun `peek lines for each mood match the spec examples with minutes`() {
+        assertEquals("12. Cute." to "12 of 50 today · about 9 min", peekLines(12, 50, 9))
+        assertEquals("31. I see you." to "31 of 50 today · about 9 min", peekLines(31, 50, 9))
+        assertEquals("44 of 50. Really?" to "6 left · about 9 min today", peekLines(44, 50, 9))
+        assertEquals("50 of 50. Really?" to "0 left · about 9 min today", peekLines(50, 50, 9))
+        assertEquals("59. Sure, one more." to "9 over · about 9 min today", peekLines(59, 50, 9))
+        assertEquals("78. Put. It. Down." to "28 over · about 9 min today", peekLines(78, 50, 9))
     }
 
     @Test fun `peek bar fill caps at 100 percent`() {
@@ -114,7 +114,7 @@ class LimitsTest {
         assertEquals(1f, peekFill(78, 50), .001f)
     }
 
-    @Test fun `limit-crossed card copy matches the spec without minutes`() {
-        assertEquals("51. You said 50." to "Wow.", limitCrossedLines(51, 50))
+    @Test fun `limit-crossed card copy matches the spec with minutes`() {
+        assertEquals("51. You said 50." to "Wow. About 23 min today.", limitCrossedLines(51, 50, 23))
     }
 }
