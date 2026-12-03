@@ -104,6 +104,10 @@ object MoodMotion {
                 browLY = by, browLRot = br, browRY = by, browRRot = -br) } }
     }
 
+    // Confused (stats screen, M7 alert; not a pill mood, P73): looks left, then right; one brow up, one down
+    private val lookX = track(3600, IO, 0 to -5, .3 to -5, .4 to 5, .7 to 5, .8 to -5, 1 to -5)
+    fun confused(ms: Long) = EyePose.CONFUSED.copy(pupilX = lookX.at(ms))
+
     fun island(m: Mood, ms: Long): IslandPose = when (m) {
         Mood.UNBOTHERED -> breathe.at(ms).let { IslandPose(scaleX = it, scaleY = it) }
         Mood.SIDE_EYE -> IslandPose(rotation = tilt.at(ms))

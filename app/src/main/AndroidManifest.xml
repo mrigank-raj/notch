@@ -3,6 +3,8 @@
 
     <!-- P13: one short vibration when the limit is crossed. Normal permission, granted at install. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- P5, P21: the once-a-day broken-detection notification. Runtime permission on Android 13+, asked in onboarding (M8, E25). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"

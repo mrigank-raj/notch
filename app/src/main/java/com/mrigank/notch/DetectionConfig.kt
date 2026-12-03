@@ -28,6 +28,10 @@ object DetectionConfig {
     /** Viewer time pauses after this long with no swipe; the time up to the pause counts (L22, P4). */
     const val SESSION_IDLE_MS = 120_000L
 
+    /** Broken-detection alert (P5, P9): this long in the Instagram/YouTube app with this many settled swipes and no count. */
+    const val BROKEN_WINDOW_MS = 5 * 60_000L
+    const val BROKEN_MIN_SWIPES = 20
+
     /**
      * A settled burst is a real page jump if its largest single scroll delta on the swipe source is at least this
      * fraction of the full screen height (P42). Only used while identity is missing.

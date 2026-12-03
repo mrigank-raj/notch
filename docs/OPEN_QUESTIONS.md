@@ -4,7 +4,9 @@ Product questions are for you, and I don't resolve them. Engineering questions a
 
 ## Open (product)
 
-None right now.
+| # | Question | Options | Recommended |
+|---|---|---|---|
+| OQ-41 | The M7 watch counts any settled scroll burst in the Instagram or YouTube app (P5, P9, E17). It can't tell reels from other scrolling, so 5+ minutes of browsing the YouTube home feed, search results or the Instagram feed (20+ scrolls, no reels) also fires "Notch might be confused". After an app update the reel viewer's ID is exactly what we can no longer recognise, so we can't require it. | (a) Keep as specified; accept false alarms while browsing feeds (at most one notification a day; the banner clears on the next counted reel). (b) Count only swipes that move about a full screen at once (reel swipes snap a whole page; feed scrolls usually move less). Needs on-device measurement of both before I'd trust it. (c) Keep (a) for now and measure (b) during dogfooding. | (c) |
 
 
 ## Later (v2)

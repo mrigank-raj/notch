@@ -148,6 +148,8 @@ Built in five reviewed steps. After each: install, screenshot or screen recordin
 
 ## M6: Stats screen
 
+**M6 status:** done, signed off 2026-12-03 (P72), including the M6b redesign.
+
 - [x] Stats, trends and projections read only rows dated on or after `DayStore.DATA_STARTS` (2026-12-04), heartbeat days included (P65)
 - [x] Session timer (screen off, idle, viewer close) → `SessionTimer` (E74)
 - [x] Time per day per surface in `DayStore`
@@ -173,10 +175,11 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 
 ## M7: Broken-detection alert
 
-- [ ] Thresholds in `DetectionConfig` (5 min, 20 settled swipes)
-- [ ] Watch per DETECTION.md §7b
-- [ ] Banner on the home (stats) screen
-- [ ] At most one notification per day, only if permission was granted (P21)
+- [x] Thresholds in `DetectionConfig` (5 min, 20 settled swipes)
+- [x] Watch per DETECTION.md §7b (`BrokenWatch`, 7 unit tests; E83)
+- [x] Banner on the home (stats) screen: asleep-style banner, confused eyes, "Send me the details" opens the debug log (P73)
+- [x] At most one notification per day, only if permission was granted (P21). Not yet seen on the phone: needs the permission (owner's call)
+- [ ] Owner's on-phone test (below); OQ-41 (feed browsing false alarms)
 
 **How to test on the phone:** temporarily put a wrong viewer ID in config, then scroll Reels for 5+ minutes. The banner appears on the home screen and one notification arrives. Trigger it again the same day: no second notification. Restore the correct ID: no banner during normal use.
 

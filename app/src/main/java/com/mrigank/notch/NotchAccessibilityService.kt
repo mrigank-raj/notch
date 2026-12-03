@@ -42,6 +42,9 @@ class NotchAccessibilityService : AccessibilityService() {
     private lateinit var pill: PillOverlay
     private lateinit var settings: LimitStore
     private lateinit var timer: SessionTimer
+    private lateinit var alerts: AlertStore
+    private val watch = BrokenWatch(DetectionConfig.BROKEN_WINDOW_MS, DetectionConfig.BROKEN_MIN_SWIPES) // M7
+    private var anyScroll = false // any scroll from the Instagram/YouTube app since the last settle (M7, E17)
     private var todayTotal = 0     // pill number: today's total across surfaces (P3)
     // Screen on/off only TRIGGER an update; the pill reads the real state each time (E56). USER_PRESENT
     // was not delivered reliably on NP1, so unlocking is picked up via the window-list change it causes.
@@ -55,6 +58,9 @@ class NotchAccessibilityService : AccessibilityService() {
         if (anySwipeScroll) DebugLog.add("settled: maxJump=${burstMaxJump}px (page jump if >= ${pageJumpPx}px) -> ${if (jump) "JUMP" else "no jump"}")
         burstMaxJump = 0; anySwipeScroll = false
         settlePkg?.let { observeApp(it, jump) }
+        // M7: every settled scroll burst is a swipe for the watch, whatever view sent it (an update may have renamed the viewer)
+        if (anyScroll) settlePkg?.let { if (watch.swipe(it, SystemClock.elapsedRealtime())) brokenAlert() }
+        anyScroll = false
     }
     private val recheck = Runnable { settlePkg?.let { observeApp(it, false) } }
 
@@ -65,6 +71,7 @@ class NotchAccessibilityService : AccessibilityService() {
             store.addSeconds(date, surface, seconds)
         }
         pill = PillOverlay(this) { minutesToday() }
+        alerts = AlertStore(this)
         settings = LimitStore(this)
         val screen = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screen, RECEIVER_NOT_EXPORTED)
@@ -77,7 +84,11 @@ class NotchAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         // Window list changed (e.g. Home pressed: on Android 15 System UI runs that transition). Re-check the front app.
-        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) { if (engine.viewerOpen) checkLeft(); updatePill(); return }
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            if (engine.viewerOpen) checkLeft()
+            else frontApp()?.let { if (it !in WATCHED) watch.foreground(null, SystemClock.elapsedRealtime()) } // M7: left the app
+            updatePill(); return
+        }
         val pkg = e.packageName?.toString() ?: return
         heartbeat()
         val type = e.eventType
@@ -93,6 +104,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
         when (pkg) {
             DetectionConfig.CHROME -> {
+                watch.foreground(null, SystemClock.elapsedRealtime()) // the watch covers the apps only (E15)
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                     closeApp("chrome in front")
                     readUrlBar()?.let(engine::chromeUrl)
@@ -103,8 +115,10 @@ class NotchAccessibilityService : AccessibilityService() {
                 }
             }
             else -> { // Instagram / YouTube app
+                watch.foreground(pkg, SystemClock.elapsedRealtime())
                 if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) engine.leftChrome()
                 if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+                    anyScroll = true
                     if (srcId in DetectionConfig.IG_REELS_VIEWER_IDS && e.toIndex >= 0) igIndex = e.toIndex
                     if (srcId == DetectionConfig.YT_SWIPE_SOURCE_ID || srcId in DetectionConfig.IG_REELS_VIEWER_IDS) {
                         anySwipeScroll = true
@@ -131,6 +145,7 @@ class NotchAccessibilityService : AccessibilityService() {
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val surface = engine.openApp ?: Surface.CHROME.takeIf { engine.chromeOpen }
         val now = System.currentTimeMillis()
+        if (!usable) watch.foreground(null, SystemClock.elapsedRealtime()) // screen off or locked ends the visit (M7)
         if (usable && surface != null) {
             timer.viewing(surface, now)
             pill.show(todayTotal, todayLimit(), pillTopPx())
@@ -191,6 +206,7 @@ class NotchAccessibilityService : AccessibilityService() {
         }
         closeApp("other app in front")
         engine.leftChrome()
+        watch.foreground(null, SystemClock.elapsedRealtime())
         updatePill()
     }
 
@@ -217,6 +233,7 @@ class NotchAccessibilityService : AccessibilityService() {
         todayTotal = store.counts(today).values.sum()
         DebugLog.add("COUNT +1 ${surface.key} (today: $todayTotal)")
         timer.swipe(System.currentTimeMillis()) // a new reel is a swipe (Chrome has no scroll signal)
+        watch.counted(SystemClock.elapsedRealtime()); alerts.clear() // detection works: restart the watch, drop the banner (M7)
         // Nudge only from a counted reel, so never while inside Notch (P14). Once per limit value per day (E23).
         val limit = todayLimit()
         if (shouldNudge(todayTotal, limit, settings.nudged(today))) {
@@ -225,6 +242,12 @@ class NotchAccessibilityService : AccessibilityService() {
             vibrate()
             DebugLog.add("NUDGE: limit $limit crossed at $todayTotal")
         }
+    }
+
+    /** M7: 5+ min, 20+ settled swipes, no count. Banner flag for today; notification at most once a day (P5, P21). */
+    private fun brokenAlert() {
+        val posted = alerts.raise(LocalDate.now().toString())
+        DebugLog.add("BROKEN-DETECTION ALERT: ${DetectionConfig.BROKEN_WINDOW_MS / 60000} min, ${DetectionConfig.BROKEN_MIN_SWIPES} settled swipes, 0 counts; notification ${if (posted) "posted" else "not posted (sent today already, or no permission)"}")
     }
 
     private var chromeTopPx = 0 // bottom edge of Chrome's top controls, refreshed on Chrome events
@@ -337,6 +360,7 @@ class NotchAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile var running = false
+        private val WATCHED = setOf(DetectionConfig.INSTAGRAM, DetectionConfig.YOUTUBE)
         private const val SNAPSHOT_THROTTLE_MS = 1000L // debug-only, not a detection rule
         private const val MAX_NODES = 3000             // guard against huge trees
     }

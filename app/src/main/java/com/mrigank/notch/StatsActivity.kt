@@ -92,15 +92,27 @@ class StatsActivity : Activity() {
         }
         column.removeAllViews(); onFrame = null; onStatic = null
         if (sample) column.addView(samplePicker())
-        // Notch is asleep (P39, P69): banner on top in place of the header; sleeping eyes; only Today dims (OQ-40)
+        // Notch is asleep (P39, P69) or might be confused (M7, P73): banner on top in place of the header, sleeping or
+        // confused eyes, only Today dims (OQ-40). Asleep wins: a stopped service can't watch anything.
         val asleep = if (sample) sampleCase == SampleCase.ASLEEP else !NotchAccessibilityService.running
-        if (asleep) column.addView(asleepBanner()) else column.addView(header(today))
+        val confused = !asleep && if (sample) sampleCase == SampleCase.CONFUSED else AlertStore(this).active(today.toString())
+        column.addView(when {
+            asleep -> banner("Notch is asleep", "Reels aren't being counted right now.", "Wake up") {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            confused -> banner(AlertStore.TITLE, AlertStore.TEXT, "Send me the details") {
+                startActivity(Intent(this, DebugActivity::class.java)) // the debug log (P73)
+            }
+            else -> header(today)
+        })
         if (!stats.started) {
-            if (asleep) column.addView(asleepBlock()) else column.addView(beforeStartBlock(today, stats))
+            if (asleep) column.addView(asleepBlock())
+            else if (confused) column.addView(centred(dp(64), dp(64)).apply { addView(confusedEyes()) })
+            else column.addView(beforeStartBlock(today, stats))
             divider(); costSection(stats)             // locked, 0 of 3 days
             divider(); footer(stats.todayLimit)       // the limit can still be set (OQ-40)
         } else {
-            todaySection(stats, today, asleep)
+            todaySection(stats, today, asleep, confused)
             divider(); costSection(stats)
             divider(); weekSection(stats)
             divider(); whenWhereSection(stats, today)
@@ -110,8 +122,8 @@ class StatsActivity : Activity() {
         if (reducedMotion()) onStatic?.invoke() else if (onFrame != null) handler.post(frame)
     }
 
-    /** "Notch is asleep" banner (Stats.dc.html, 2nd phone): "Wake up" opens Accessibility settings (P39). */
-    private fun asleepBanner() = LinearLayout(this).apply {
+    /** Banner (Stats.dc.html, 2nd phone): title, subline, white button. "Notch is asleep" and "Notch might be confused". */
+    private fun banner(title: String, sub: String, button: String, onClick: () -> Unit) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(16), dp(14), dp(14), dp(14))
         background = GradientDrawable().apply {
@@ -119,15 +131,25 @@ class StatsActivity : Activity() {
         }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("Notch is asleep", 15f, 800, PRIMARY))
-            addView(text("Reels aren't being counted right now.", 13f, 500, Color.parseColor("#F0B4AE")), wrap().apply { topMargin = dp(3) })
+            addView(text(title, 15f, 800, PRIMARY))
+            addView(text(sub, 13f, 500, Color.parseColor("#F0B4AE")), wrap().apply { topMargin = dp(3) })
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(text("Wake up", 15f, 800, Color.BLACK).apply {
+        addView(text(button, 15f, 800, Color.BLACK).apply {
             gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0)
             background = GradientDrawable().apply { cornerRadius = dpf(20f); setColor(Color.WHITE) }
             isClickable = true; isFocusable = true
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            setOnClickListener { onClick() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginStart = dp(12) })
+    }
+
+    /** Confused eyes (P73): looking around, mismatched brows. */
+    private fun confusedEyes() = EyesView(this).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val e = this
+        onFrame = { t -> e.pose = MoodMotion.confused(t) }
+        onStatic = { e.pose = EyePose.CONFUSED }
+        onStatic?.invoke()
+        layoutParams = LinearLayout.LayoutParams(dp(168), dp(92))
     }
 
     /** Sleeping eyes with floating z's, "Not watching." and how to fix it. */
@@ -180,7 +202,7 @@ class StatsActivity : Activity() {
     }
 
     /** Today: eyes in today's mood, mood line, big count over the limit, bar, minutes (spec §1). */
-    private fun todaySection(stats: Stats, today: LocalDate, asleep: Boolean) {
+    private fun todaySection(stats: Stats, today: LocalDate, asleep: Boolean, confused: Boolean) {
         val split = stats.split(today)
         val count = split.values.sumOf { it.count }; val seconds = split.values.sumOf { it.seconds }
         val limit = stats.todayLimit; val over = count > limit
@@ -193,6 +215,8 @@ class StatsActivity : Activity() {
         }
         if (asleep) {
             col.addView(asleepBlock().apply { setPadding(0, 0, 0, 0) })
+        } else if (confused) {
+            col.addView(confusedEyes()) // the banner says what's wrong; no mood line while counts may be missing
         } else {
             val e = EyesView(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
             col.addView(e, LinearLayout.LayoutParams(dp(168), dp(92)))
@@ -205,8 +229,8 @@ class StatsActivity : Activity() {
             if (then != null && situation != MoodSituation.NO_COMPARISON)
                 col.addView(text("$count now · $then by this time yesterday", 13f, 600, DIM), wrap().apply { topMargin = dp(6) })
         }
-        // While asleep, today's numbers are incomplete, so they dim (Stats.dc.html, 2nd phone)
-        val numbers = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; if (asleep) alpha = .45f }
+        // Asleep or confused, today's numbers may be incomplete, so they dim (Stats.dc.html, 2nd phone)
+        val numbers = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; if (asleep || confused) alpha = .45f }
         col.addView(numbers, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         numbers.addView(LinearLayout(this).apply {
             gravity = Gravity.BOTTOM
@@ -442,7 +466,7 @@ class StatsActivity : Activity() {
     enum class SampleCase(val label: String) {
         BETTER("Better"), SAME("Same"), WORSE("Worse"), OVER("Over limit"), NO_YESTERDAY("No yesterday"), FEW("Under 5 reels"),
         STREAK_BROKEN("Streak broken"), DAY_ONE("Day 1"), WEEK_MORE("Week: more"), WEEK_SAME("Week: same"), LOCKED("Projections locked"),
-        ASLEEP("Notch is asleep"), BEFORE_START("Before data starts")
+        ASLEEP("Notch is asleep"), CONFUSED("Notch might be confused"), BEFORE_START("Before data starts")
     }
 
     // --- small builders ---

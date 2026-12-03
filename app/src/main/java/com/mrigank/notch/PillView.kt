@@ -28,6 +28,8 @@ data class EyePose(
 ) {
     companion object {
         /** Stats "Notch is asleep" (Stats.dc.html, 2nd phone): lids shut, closed-eye curves, relaxed brows dropped 3. */
+        /** Stats "Notch might be confused" (M7, P73): glancing up to one side, left brow raised, right brow lowered. */
+        val CONFUSED = EyePose(pupilX = -5f, pupilY = -3f, lidL = .1f, lidR = .35f, browLY = -2.5f, browLRot = -8f, browRY = 2f, browRRot = 12f) // left brow stays inside the 80x44 box
         val SLEEP = EyePose(lidL = 1f, lidR = 1f, browLY = 5.5f, browRY = 5.5f, browFlat = .69f, closedLines = true)
         /**
          * Stats "before your data starts" (3rd phone): Unbothered's drift and slow double blink with the design's
