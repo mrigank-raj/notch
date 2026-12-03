@@ -33,8 +33,16 @@ class Stats(
     private val start = LocalDate.parse(dataStarts)
     val startDate: LocalDate get() = start
     private val rows = rows.filter { it.date >= dataStarts }
+    private val rawActive = active // every heartbeat day, also before DATA_STARTS: tells a full first day from a partial one
     private val active = active.filterTo(HashSet()) { it >= dataStarts }
     private val quarters = quarters.filterKeys { it >= dataStarts }
+
+    /** The first day with data (a heartbeat on or after DATA_STARTS), or null before the service has ever run. */
+    private val firstDay: LocalDate? = this.active.minOrNull()?.let(LocalDate::parse)
+    /** A first day is partial when Notch wasn't already running the day before (installed mid-day, P78). */
+    private val partialFirst get() = firstDay != null && firstDay.minusDays(1).toString() !in rawActive
+    /** Today is the first day with data: day-one wording (P77). */
+    val firstDataDay get() = firstDay == null || firstDay == today
 
     /** False before DATA_STARTS: there is nothing to show yet. */
     val started get() = !today.isBefore(start)
@@ -52,7 +60,7 @@ class Stats(
         val d = today.minusDays(back.toLong()); val key = d.toString()
         val r = rows.filter { it.date == key }
         val limit = limitOn(key)
-        if (d.isBefore(start)) DayTotal(d, null, null, limit, beforeStart = true)
+        if (d.isBefore(start) || (firstDay ?: today).let { d.isBefore(it) }) DayTotal(d, null, null, limit, beforeStart = true) // "no data yet"
         else if (key !in active && r.isEmpty()) DayTotal(d, null, null, limit)
         else DayTotal(d, r.sumOf { it.count }, r.sumOf { it.seconds }, limit)
     }
@@ -60,18 +68,42 @@ class Stats(
     /** That day's own limit (P70): today's live limit for today, else the stored one. */
     fun limitOn(date: String) = if (date == today.toString()) todayLimit else dayLimits[date] ?: todayLimit
 
-    /** Ended days with a heartbeat so far (E72), for the locked "{n} of 3 days". */
-    fun qualifyingDays() = active.count { it < today.toString() }
+    /** Ended days with a heartbeat, leaving out a partial first day (P78, OQ-46 c). */
+    private fun fullDays() = active.filter { it < today.toString() && !(partialFirst && it == firstDay.toString()) }.sorted()
 
     /**
-     * P16, P23, E21, E72: ended days with a heartbeat, the most recent up to 7. Zero-reel days count as 0; days without
-     * a heartbeat are left out. Null (locked) under 3 such days.
+     * The average (P23, E72, P78): the most recent up to 7 full days. Zero-reel days count as 0; days without a
+     * heartbeat are left out. Null until the first full day has ended; then [todayFloor] is shown instead.
      */
     fun projection(): Projection? {
-        val days = active.filter { it < today.toString() }.sorted().takeLast(PROJECTION_DAYS)
-        if (days.size < PROJECTION_MIN_DAYS) return null
+        val days = fullDays().takeLast(PROJECTION_DAYS)
+        if (days.isEmpty()) return null
         val seconds = days.sumOf { d -> rows.filter { it.date == d }.sumOf { it.seconds } }
         return Projection(days.size, seconds / 3600.0 / days.size)
+    }
+
+    /** "If every day was like today" (P77): today's minutes so far × 365, once today has [TODAY_FLOOR_MIN_REELS]. */
+    fun todayFloor(): Projection? {
+        val r = rows.filter { it.date == today.toString() }
+        if (r.sumOf { it.count } < TODAY_FLOOR_MIN_REELS) return null
+        return Projection(0, r.sumOf { it.seconds } / 3600.0, today = true)
+    }
+
+    /** The first day that started with Notch already running (P78): the guess reveal's day. */
+    fun firstFullDay(): LocalDate? = active.sorted().map(LocalDate::parse).firstOrNull { it.minusDays(1).toString() in rawActive }
+
+    /** Guess reveal (P78): once the first full day has ended, if the user made a guess. */
+    fun guessReveal(guess: Int?): GuessReveal? {
+        val d = firstFullDay()?.takeIf { guess != null && it.isBefore(today) } ?: return null
+        return GuessReveal(d, countOn(d.toString()), guess!!)
+    }
+
+    /** Battery card trigger (P78, OQ-48): a whole day since the first day without a heartbeat. */
+    fun batteryGap(): Boolean {
+        val first = firstDay ?: return false
+        var d = first.plusDays(1)
+        while (d.isBefore(today)) { if (d.toString() !in active) return true; d = d.plusDays(1) }
+        return false
     }
 
     /**
@@ -80,11 +112,12 @@ class Stats(
      */
     fun busiest(): Busiest {
         val hours = IntArray(24)
-        for (back in 0L..6L) quarters[today.minusDays(back).toString()]?.forEachIndexed { q, n -> hours[q / 4] += n }
+        val back = if (firstDataDay) 0L else 6L // day one: today only, with its own wording (P77)
+        for (b in 0L..back) quarters[today.minusDays(b).toString()]?.forEachIndexed { q, n -> hours[q / 4] += n }
         val total = hours.sum()
-        if (total == 0) return Busiest(hours, null, 0)
+        if (total == 0) return Busiest(hours, null, 0, firstDataDay)
         val start = (0..23).maxBy { hours[it] + hours[(it + 1) % 24] } // maxBy keeps the first maximum
-        return Busiest(hours, start, ((hours[start] + hours[(start + 1) % 24]) * 100.0 / total).roundToInt())
+        return Busiest(hours, start, ((hours[start] + hours[(start + 1) % 24]) * 100.0 / total).roundToInt(), firstDataDay)
     }
 
     /**
@@ -128,7 +161,8 @@ class Stats(
                 else -> StreakDot.UNDER
             }
         }
-        return Streak(n, broken, dots, todayLimit)
+        val dayOne = active.none { it < today.toString() } // no finished day yet
+        return Streak(n, broken, dots, todayLimit, dayOne)
     }
 
     /**
@@ -148,31 +182,49 @@ class Stats(
     companion object {
         const val WEEK_MIN_DAYS = 3
         const val PROJECTION_DAYS = 7
-        const val PROJECTION_MIN_DAYS = 3
+        const val TODAY_FLOOR_MIN_REELS = 10
     }
 }
 
 /**
  * E22 maths, P69 copy. X = hours/day × 365 (whole hours), Y = X ÷ 16 (whole waking days), Z = X × 10 ÷ 16 ÷ 30
- * (one decimal). "over {N} days" only for 3–6 days (P70, OQ-35).
+ * (one decimal). "over {N} days" for fewer than 7 days (P70, P78). [today] = the day-one floor (P77).
  */
-data class Projection(val days: Int, val hoursPerDay: Double) {
+data class Projection(val days: Int, val hoursPerDay: Double, val today: Boolean = false) {
     private val hoursYear get() = hoursPerDay * 365
     val hours get() = hoursYear.roundToInt().let { "$it ${if (it == 1) "hour" else "hours"}" }
     val fullDaysLine get() = (hoursYear / 16).roundToInt()
         .let { "That's $it full ${if (it == 1) "day" else "days"}, from wake-up to bedtime, spent on reels." }
     val tenYearLine get() =
         "In 10 years: ${"%.1f".format(Locale.ROOT, hoursYear * 10 / 16 / 30)} months of your life. Gone scrolling through someone else's life."
-    val basedOn get() = "Based on your average of ${(hoursPerDay * 60).roundToInt()} min a day" +
-        (if (days < Stats.PROJECTION_DAYS) " over $days days" else "") + ". A \"day\" here means 16 waking hours."
+    val basedOn get() = if (today) "Based on today so far: ${(hoursPerDay * 60).roundToInt()} min. Even if you stop now, that's the minimum. It gets sharper every day."
+        else "Based on your average of ${(hoursPerDay * 60).roundToInt()} min a day" +
+            (if (days < Stats.PROJECTION_DAYS) " over $days ${if (days == 1) "day" else "days"}" else "") + ". A \"day\" here means 16 waking hours."
 }
+
+/** P78: "Your first full day: {n} reels." / "You guessed {g}. Off by {d}." or "Spot on." within 5. */
+class GuessReveal(val day: LocalDate, val count: Int, val guess: Int) {
+    val title get() = "Your first full day: $count ${if (count == 1) "reel" else "reels"}."
+    val line get() = kotlin.math.abs(count - guess).let { if (it <= 5) "You guessed $guess. Spot on." else "You guessed $guess. Off by $it." }
+}
+
+/** Asked-later cards on the stats screen (P77, P78 OQ-50). */
+enum class AskCard { BATTERY, GUESS, NOTIFY }
+
+/** Under the header, at most two, in this order: battery, guess reveal, notifications (P78). */
+fun askedLaterCards(battery: Boolean, guess: Boolean, notify: Boolean): List<AskCard> =
+    listOfNotNull(AskCard.BATTERY.takeIf { battery }, AskCard.GUESS.takeIf { guess }, AskCard.NOTIFY.takeIf { notify }).take(2)
 
 enum class StreakDot { UNDER, OVER, OFF, TODAY }
 
-class Streak(val days: Int, val broken: Boolean, val dots: List<Pair<LocalDate, StreakDot>>, private val limit: Int) {
+class Streak(val days: Int, val broken: Boolean, val dots: List<Pair<LocalDate, StreakDot>>, private val limit: Int, private val dayOne: Boolean = false) {
     val headline get() = "$days ${if (days == 1) "day" else "days"}"
-    /** Day 1 (no finished day yet) reads like an alive streak at 0 (OQ-37). */
-    val sub get() = if (broken) "Streak's gone. Tomorrow's a clean slate." else "under $limit in a row"
+    /** Day one (no finished day yet) invites a first one (P77; replaces OQ-37's day-1 line). */
+    val sub get() = when {
+        broken -> "Streak's gone. Tomorrow's a clean slate."
+        dayOne -> "Stay under $limit today and it starts tonight."
+        else -> "under $limit in a row"
+    }
 }
 
 /** [percent] = rounded change in reels per day vs last week; 0 = "About the same as last week" with no arrow (OQ-36). */
@@ -182,8 +234,11 @@ class WeekChange(val percent: Int, val fewer: Boolean) {
 }
 
 /** [hours] = reels per hour of day; [start] = first hour of the busiest 2-hour window; [share] = its % of all reels. */
-class Busiest(val hours: IntArray, val start: Int?, val share: Int) {
-    val headline get() = start?.let { "Your busiest hours: ${hourLabel(it)} to ${hourLabel((it + 2) % 24)}, $share% of your reels." }
+class Busiest(val hours: IntArray, val start: Int?, val share: Int, private val todayOnly: Boolean = false) {
+    val headline get() = start?.let {
+        if (todayOnly) "Your busiest hours so far today: ${hourLabel(it)} to ${hourLabel((it + 2) % 24)}, $share% of today's reels."
+        else "Your busiest hours: ${hourLabel(it)} to ${hourLabel((it + 2) % 24)}, $share% of your reels."
+    }
 }
 
 /** 0 -> "12 am", 13 -> "1 pm". */

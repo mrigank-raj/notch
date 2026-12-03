@@ -14,54 +14,53 @@ class StatsTest {
     private fun stats(rows: List<DayRow>, activeBack: List<Int>, starts: String = "2026-12-04") =
         Stats(rows, activeBack.map(::day).toSet(), today, starts)
 
-    // --- projections (P16, P17, P23, E21, E22) ---
+    // --- projections (P23, E21, E22, P78): full days only, a partial first day is left out ---
+    /** Data starts on the earliest listed day, and Notch was already running the day before: every listed day is full. */
+    private fun full(rows: List<DayRow>, activeBack: List<Int>) =
+        Stats(rows, (activeBack + (activeBack.max() + 1)).map(::day).toSet(), today, day(activeBack.max()))
+
     @Test fun `2 hours a day gives 730 hours, 46 waking days, 15_2 waking months`() {
-        val p = stats((1..7).map { yt(it, 7200) }, (1..7).toList()).projection()!!
+        val p = full((1..7).map { yt(it, 7200) }, (1..7).toList()).projection()!!
         assertEquals("730 hours", p.hours)
         assertEquals("That's 46 full days, from wake-up to bedtime, spent on reels.", p.fullDaysLine)
         assertEquals("In 10 years: 15.2 months of your life. Gone scrolling through someone else's life.", p.tenYearLine)
         assertEquals("Based on your average of 120 min a day. A \"day\" here means 16 waking hours.", p.basedOn)
     }
 
-    @Test fun `locked under 3 ended days, today never counts`() {
-        assertNull(stats(listOf(yt(0, 7200), yt(1, 7200), yt(2, 7200)), listOf(0, 1, 2)).projection())
-        assertEquals(3, stats(emptyList(), listOf(0, 1, 2, 3)).projection()!!.days)
+    @Test fun `the average starts after one full day and today never counts`() {
+        assertNull(full(listOf(yt(0, 7200)), listOf(0)).projection())
+        val p = full(listOf(yt(1, 3600), yt(0, 99999)), listOf(0, 1)).projection()!!
+        assertEquals(1, p.days); assertEquals(1.0, p.hoursPerDay, 1e-9)
+        assertEquals("Based on your average of 60 min a day over 1 day. A \"day\" here means 16 waking hours.", p.basedOn)
     }
 
-    @Test fun `3 to 6 days average what exists and say so`() {
-        val p = stats(listOf(yt(1, 3600), yt(2, 7200), yt(3, 10800)), listOf(1, 2, 3)).projection()!!
-        assertEquals(2.0, p.hoursPerDay, 1e-9)
-        assertEquals("Based on your average of 120 min a day over 3 days. A \"day\" here means 16 waking hours.", p.basedOn)
-        assertEquals(6, stats(emptyList(), (1..6).toList()).projection()!!.days)
+    @Test fun `a partial install day is left out of the average`() {
+        // installed 3 days back (the day before had no heartbeat): only days 2 and 1 are full
+        val s = stats(listOf(yt(3, 100), yt(2, 3600), yt(1, 7200)), listOf(1, 2, 3))
+        val p = s.projection()!!
+        assertEquals(2, p.days); assertEquals(1.5, p.hoursPerDay, 1e-9)
+        assertNull(stats(listOf(yt(1, 100)), listOf(0, 1)).projection()) // only the partial install day has ended
     }
 
-    @Test fun `7 or more days use the last 7`() {
-        // 7 recent days at 1 h, an older day at 10 h that must be left out
-        val p = stats((1..7).map { yt(it, 3600) } + yt(8, 36000), (1..8).toList()).projection()!!
-        assertEquals(7, p.days)
-        assertEquals(1.0, p.hoursPerDay, 1e-9)
+    @Test fun `up to 7 full days, zero days count, days without a heartbeat are left out`() {
+        val p = full((1..7).map { yt(it, 3600) } + yt(8, 36000), (1..8).toList()).projection()!!
+        assertEquals(7, p.days); assertEquals(1.0, p.hoursPerDay, 1e-9)
+        assertEquals(7200 / 3600.0 / 3, full(listOf(yt(1, 7200)), listOf(1, 2, 3)).projection()!!.hoursPerDay, 1e-9)
+        assertEquals(3, full(listOf(yt(1, 7200), yt(3, 7200), yt(5, 7200)), listOf(1, 3, 5)).projection()!!.days)
     }
 
-    @Test fun `zero-reel days with a heartbeat count as 0`() {
-        val p = stats(listOf(yt(1, 7200)), listOf(1, 2, 3)).projection()!! // days 2 and 3: service ran, nothing watched
-        assertEquals(7200 / 3600.0 / 3, p.hoursPerDay, 1e-9)
-    }
-
-    @Test fun `days without a heartbeat are left out, not counted as 0`() {
-        val p = stats(listOf(yt(1, 7200), yt(3, 7200), yt(5, 7200)), listOf(1, 3, 5)).projection()!! // 2 and 4 missing
-        assertEquals(3, p.days)
-        assertEquals(2.0, p.hoursPerDay, 1e-9)
-    }
-
-    @Test fun `exclusions that leave fewer than 3 days keep projections locked`() {
-        assertNull(stats(listOf(yt(1, 7200), yt(5, 7200)), listOf(1, 5)).projection())
+    @Test fun `day one floor needs 10 reels today and says it is a floor`() {
+        assertNull(stats(listOf(yt(0, 600, 9)), listOf(0)).todayFloor())
+        val f = stats(listOf(yt(0, 1440, 40)), listOf(0)).todayFloor()!!
+        assertEquals("146 hours", f.hours)
+        assertEquals("Based on today so far: 24 min. Even if you stop now, that's the minimum. It gets sharper every day.", f.basedOn)
     }
 
     // --- data starts (P65) ---
     @Test fun `rows and heartbeat days before data starts are ignored`() {
-        val starts = day(2) // only days 2 and 1 are on or after it, so still locked
+        val starts = day(2) // only days 2 and 1 are on or after it (day 2 is full: Notch ran on day 3)
         val s = stats((1..10).map { yt(it, 7200) }, (1..10).toList(), starts)
-        assertNull(s.projection())
+        assertEquals(2, s.projection()!!.days) // P78: averages from the first full day, no 3-day lock
         assertEquals(20, s.split(today.minusDays(29)).getValue(Surface.YOUTUBE).count)
         val t = s.trend(7)
         assertEquals(listOf(null, null, null, null, 10, 10, null), t.map { it.count }) // today: no heartbeat, no rows
@@ -147,14 +146,37 @@ class StatsTest {
         assertEquals(listOf(false, true, false), t.map { it.over })
     }
 
-    @Test fun `days before data starts are marked, days without a heartbeat are not`() {
-        val t = stats(emptyList(), listOf(0), day(1)).trend(3)
-        assertEquals(listOf(true, false, false), t.map { it.beforeStart })
-        assertEquals(listOf(null, null, 0), t.map { it.count })
+    @Test fun `days before the first day are no data yet, later days without a heartbeat are off`() {
+        val t = stats(emptyList(), listOf(0, 2), day(4)).trend(4)
+        assertEquals(listOf(true, false, false, false), t.map { it.beforeStart }) // day 3 before the first day; day 1 off
+        assertEquals(listOf(null, 0, null, 0), t.map { it.count })
     }
 
-    @Test fun `locked projections count ended heartbeat days`() {
-        assertEquals(2, stats(emptyList(), listOf(0, 1, 2)).qualifyingDays())
+    @Test fun `day one wording for the streak and busiest hours`() {
+        val s = stats(listOf(yt(0, 60, 3)), listOf(0))
+        assertEquals("Stay under 100 today and it starts tonight.", s.streak().sub)
+        assertEquals(true, s.firstDataDay)
+    }
+
+    @Test fun `guess reveal after the first full day, spot on within 5`() {
+        val partial = stats(listOf(yt(2, 60, 5), yt(1, 60, 47)), listOf(0, 1, 2)) // installed 2 days back
+        val r = partial.guessReveal(30)!!
+        assertEquals(today.minusDays(1), r.day)
+        assertEquals("Your first full day: 47 reels.", r.title); assertEquals("You guessed 30. Off by 17.", r.line)
+        assertEquals("You guessed 44. Spot on.", partial.guessReveal(44)!!.line)
+        assertNull(stats(listOf(yt(1, 60, 5)), listOf(0, 1)).guessReveal(30)) // first full day is today, not over
+        assertNull(partial.guessReveal(null))
+    }
+
+    @Test fun `battery card after a whole day without a heartbeat`() {
+        assertEquals(true, stats(emptyList(), listOf(0, 1, 3)).batteryGap())
+        assertEquals(false, stats(emptyList(), listOf(0, 1, 2, 3)).batteryGap())
+    }
+
+    @Test fun `asked-later cards keep their order and show at most two`() {
+        assertEquals(listOf(AskCard.BATTERY, AskCard.GUESS), askedLaterCards(true, true, true))
+        assertEquals(listOf(AskCard.GUESS, AskCard.NOTIFY), askedLaterCards(false, true, true))
+        assertEquals(listOf(AskCard.NOTIFY), askedLaterCards(false, false, true))
     }
 
     @Test fun `singular hour and day`() {
@@ -176,7 +198,7 @@ class StatsTest {
 
     @Test fun `busiest uses the last 7 days only, earliest start wins a tie, none without reels`() {
         val qs = mapOf(day(7) to quarters(0 to 50), day(3) to quarters(8 * 4 to 4, 20 * 4 to 4))
-        val b = Stats(emptyList(), emptySet(), today, "2026-12-04", quarters = qs).busiest()
+        val b = Stats(emptyList(), setOf(day(10)), today, "2026-12-04", quarters = qs).busiest()
         assertEquals(7, b.start) // 7-9 am and 8-10 am both hold the 8 am reels; 7 comes first
         assertNull(Stats(emptyList(), emptySet(), today, "2026-12-04").busiest().headline)
     }

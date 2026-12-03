@@ -44,6 +44,8 @@ class StatsActivity : Activity() {
     private var timeMetric = false // Reels / Time pills
     private var selected = -1      // selected bar; -1 = today
     private var sampleCase = SampleCase.BETTER
+    private var scroll: ScrollView? = null
+    private var weekView: View? = null
     private var sampleDayOffset = 0 // preview only: "Next day's line" shows the next day's rotation
     private lateinit var column: LinearLayout
     private var onFrame: ((Long) -> Unit)? = null  // the eyes (and z's) on this render
@@ -63,7 +65,7 @@ class StatsActivity : Activity() {
         // The launcher (M8): onboarding until it's done once (P76, ends E4)
         if (!sample && !OnboardingActivity.done(this)) { startActivity(Intent(this, OnboardingActivity::class.java)); finish(); return }
         column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        setContentView(ScrollView(this).apply {
+        setContentView(ScrollView(this).also { scroll = it }.apply {
             setBackgroundColor(Color.BLACK)
             addView(column)
             setOnApplyWindowInsetsListener { v, insets ->
@@ -107,6 +109,7 @@ class StatsActivity : Activity() {
             }
             else -> header(today)
         })
+        askedLater(stats, asleep)
         if (!stats.started) {
             if (asleep) column.addView(asleepBlock())
             else if (confused) column.addView(centred(dp(64), dp(64)).apply { addView(confusedEyes()) })
@@ -281,21 +284,16 @@ class StatsActivity : Activity() {
         return String.format(Locale.ROOT, lines[lineOfDay(today.toEpochDay() + sampleDayOffset, lines.size)], count, limit)
     }
 
-    /** "If you keep this up" (spec §2), or the locked state with one segment per qualifying day. */
+    /**
+     * The cost (spec §2, P77, P78): the average of full days once one has ended ("IF YOU KEEP THIS UP"); before that,
+     * "IF EVERY DAY WAS LIKE TODAY" from today's minutes once today has 10 reels. Nothing is locked.
+     */
     private fun costSection(stats: Stats) {
         val col = section()
-        col.addView(label("IF YOU KEEP THIS UP"))
-        val p = stats.projection()
+        val p = stats.projection() ?: stats.todayFloor()
+        col.addView(label(if (p == null || p.today) "IF EVERY DAY WAS LIKE TODAY" else "IF YOU KEEP THIS UP"))
         if (p == null) {
-            val n = stats.qualifyingDays().coerceAtMost(Stats.PROJECTION_MIN_DAYS)
-            col.addView(text("Your yearly total shows up after 3 days.", 17f, 600, LIGHT).padTop(16))
-            col.addView(LinearLayout(this).apply {
-                repeat(Stats.PROJECTION_MIN_DAYS) { i ->
-                    addView(ProgressBarView(this@StatsActivity, if (i < n) 1f else 0f, PRIMARY, TRACK_LOCKED),
-                        LinearLayout.LayoutParams(0, dp(6), 1f).apply { if (i > 0) marginStart = dp(6) })
-                }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(14) })
-            col.addView(text("$n of 3 days", 12f, 500, TERTIARY).padTop(10))
+            col.addView(text("Watch a few reels and I'll do the maths.", 17f, 600, LIGHT).padTop(16))
         } else {
             col.addView(text(p.hours, 64f, 900, PRIMARY).apply { letterSpacing = -0.02f; includeFontPadding = false }.padTop(16))
             col.addView(text("every year", 22f, 800, LIGHT).padTop(4))
@@ -317,7 +315,10 @@ class StatsActivity : Activity() {
             addView(pill("7 days", rangeDays == 7) { rangeDays = 7; selected = -1; render() })
             addView(pill("30 days", rangeDays == 30) { rangeDays = 30; selected = -1; render() }, wrap().apply { marginStart = dp(4) })
         })
-        stats.weekOverWeek()?.let { w ->
+        val w = stats.weekOverWeek()
+        if (w == null) col.addView(text("Your week fills in day by day. From next week, I'll tell you if you're doing better.", 15f, 600, SECONDARY)
+            .apply { setLineSpacing(0f, 1.4f) }, wrap().apply { topMargin = dp(18) }) // P77
+        else run {
             col.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 if (w.percent != 0) addView(ArrowBadge(context, down = w.fewer), LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
@@ -337,15 +338,94 @@ class StatsActivity : Activity() {
         col.addView(WeekChart(this, days, timeMetric, stats.todayLimit, selected) { i ->
             selected = i; selLine.text = selectedLine(days, i)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)).apply { topMargin = dp(18) })
-        col.addView(text("Red: over your limit · Dashed: Notch was off", 12f, 600, TERTIARY).padTop(18))
+        // The legend names only the dashed kinds in view (P78, OQ-51)
+        val noData = days.any { it.beforeStart }; val off = days.any { it.count == null && !it.beforeStart }
+        val dashed = when { noData && off -> "no data yet or Notch was off"; noData -> "no data yet"; else -> "Notch was off" }
+        col.addView(text("Red: over your limit · Dashed: $dashed", 12f, 600, TERTIARY).padTop(18))
+        weekView = col
         column.addView(col)
     }
+
+    /** Asked-later cards (P77, P78 OQ-48/50): battery, guess reveal, notifications; at most two, under the header. */
+    private fun askedLater(stats: Stats, asleep: Boolean) {
+        val prefs = getSharedPreferences(OnboardingActivity.PREFS, MODE_PRIVATE)
+        val guess = if (sample) 30 else prefs.getInt(OnboardingActivity.GUESS, -1).takeIf { it >= 0 }
+        val reveal = if (!sample && prefs.getBoolean(GUESS_DONE, false)) null else stats.guessReveal(guess)
+        val exempt = getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val notifyOk = Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val cards = askedLaterCards(
+            battery = if (sample) sampleCase == SampleCase.CARDS else !exempt && (stats.batteryGap() || asleep),
+            guess = if (sample) sampleCase == SampleCase.CARDS else reveal != null,
+            notify = if (sample) sampleCase == SampleCase.CARDS_NOTIFY else !notifyOk && !prefs.getBoolean(NOTIFY_ASKED, false) && !stats.firstDataDay,
+        )
+        cards.forEachIndexed { i, c ->
+            column.addView(when (c) {
+                AskCard.BATTERY -> card(EyePose.SLEEP, "Keep me awake", "Your phone put me to sleep. One tap stops that.", "Fix it →", null, {
+                    if (!sample) requestBatteryExemption()
+                }) {}
+                AskCard.GUESS -> card(EyePose.static(Mood.SIDE_EYE), reveal!!.title, reveal.line, "See the day →", "Got it", {
+                    selectDay(reveal.day)
+                }) { if (!sample) prefs.edit().putBoolean(GUESS_DONE, true).apply(); render() }
+                AskCard.NOTIFY -> card(EyePose.LOOK, "Want a heads-up?", "If an app update ever confuses me, I can tell you once.", "Allow →", "Not now", {
+                    if (!sample && Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+                }) { if (!sample) prefs.edit().putBoolean(NOTIFY_ASKED, true).apply(); render() }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(if (i == 0) 20 else 12) })
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        getSharedPreferences(OnboardingActivity.PREFS, MODE_PRIVATE).edit().putBoolean(NOTIFY_ASKED, true).apply() // answered = never asked again
+        render()
+    }
+
+    /** One-tap battery exemption dialog (OQ-42 b), the battery list as a fallback. */
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun requestBatteryExemption() {
+        try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))) }
+        catch (e: android.content.ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+    }
+
+    /** "See the day →": select that day in the chart (30 days if it's older than a week) and scroll to it. */
+    private fun selectDay(d: LocalDate) {
+        val back = java.time.temporal.ChronoUnit.DAYS.between(d, LocalDate.now()).toInt()
+        rangeDays = if (back < 7) 7 else 30
+        selected = rangeDays - 1 - back.coerceAtMost(rangeDays - 1)
+        render()
+        weekView?.let { v -> scroll?.post { scroll?.smoothScrollTo(0, v.top) } }
+    }
+
+    /** Asked-later card: small eyes, bold title, grey line, "Action →", optional underlined dismiss. */
+    private fun card(pose: EyePose, title: String, line: String, action: String, dismiss: String?, onAction: () -> Unit, onDismiss: () -> Unit) =
+        LinearLayout(this).apply {
+            setPadding(dp(22), dp(20), dp(22), dp(20))
+            background = GradientDrawable().apply { cornerRadius = dpf(22f); setColor(Color.parseColor("#111111")) }
+            addView(EyesView(context).apply { this.pose = pose; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
+                LinearLayout.LayoutParams(dp(64), dp(35)).apply { marginEnd = dp(16) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply {
+                    text = title; setTextColor(PRIMARY); setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                    typeface = Brand.display(context, 800, 20); letterSpacing = -0.02f
+                })
+                addView(text(line, 14f, 400, Brand.GREY_BODY).apply { setLineSpacing(0f, 1.3f) }, wrap().apply { topMargin = dp(6) })
+                addView(LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(text(action, 14f, 700, PRIMARY).apply {
+                        isClickable = true; isFocusable = true; minHeight = dp(40); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { onAction() }
+                    })
+                    if (dismiss != null) addView(text(dismiss, 14f, 600, SECONDARY).apply {
+                        paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                        isClickable = true; isFocusable = true; minHeight = dp(40); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { onDismiss() }
+                    }, wrap().apply { marginStart = dp(20) })
+                }, wrap().apply { topMargin = dp(2) })
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
 
     private fun selectedLine(days: List<DayTotal>, i: Int): String {
         val d = days[i]
         val date = d.date.format(DAY_SHORT) + if (i == days.lastIndex) " (today)" else ""
         return when {
-            d.beforeStart -> "$date · no data"
+            d.beforeStart -> "$date · no data yet"
             d.count == null -> "$date · Notch was off"
             timeMetric -> "$date · ${formatDuration(d.seconds ?: 0)}"
             else -> "$date · ${reels(d.count)}" + if (d.over) " · ${d.count - d.limit} over" else ""
@@ -461,6 +541,7 @@ class StatsActivity : Activity() {
             SampleCase.LOCKED -> today.minusDays(1); SampleCase.DAY_ONE -> today; SampleCase.BEFORE_START -> today.plusDays(1)
             else -> today.minusDays(29)
         }.toString()
+        if (case == SampleCase.DAY_ONE) active.retainAll { it == today.toString() } // installed today: a partial first day
         return Stats(rows, active, today, starts, limits, todayLimit = 50, quarters = quarters)
     }
 
@@ -475,8 +556,9 @@ class StatsActivity : Activity() {
 
     enum class SampleCase(val label: String) {
         BETTER("Better"), SAME("Same"), WORSE("Worse"), OVER("Over limit"), NO_YESTERDAY("No yesterday"), FEW("Under 5 reels"),
-        STREAK_BROKEN("Streak broken"), DAY_ONE("Day 1"), WEEK_MORE("Week: more"), WEEK_SAME("Week: same"), LOCKED("Projections locked"),
-        ASLEEP("Notch is asleep"), CONFUSED("Notch might be confused"), BEFORE_START("Before data starts")
+        STREAK_BROKEN("Streak broken"), DAY_ONE("Day 1"), WEEK_MORE("Week: more"), WEEK_SAME("Week: same"), LOCKED("One full day"),
+        ASLEEP("Notch is asleep"), CONFUSED("Notch might be confused"), BEFORE_START("Before data starts"),
+        CARDS("Cards: battery + guess"), CARDS_NOTIFY("Card: notifications")
     }
 
     // --- small builders ---
@@ -509,6 +591,8 @@ class StatsActivity : Activity() {
 
     companion object {
         const val SAMPLE = "sample"
+        private const val GUESS_DONE = "guess_reveal_done"
+        private const val NOTIFY_ASKED = "notify_asked"
         private val SAMPLE_NOW: LocalTime = LocalTime.of(14, 14)
         /** The design's sample reels per hour, 12 am to 11 pm (Stats4.dc.html). */
         private val SAMPLE_HOURS = intArrayOf(15, 9, 2, 0, 0, 0, 0, 1, 3, 2, 2, 3, 5, 4, 3, 3, 4, 5, 6, 7, 8, 9, 11, 16)

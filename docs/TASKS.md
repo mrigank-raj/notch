@@ -203,7 +203,7 @@ Four reviewed steps; after each: install over Wi-Fi, sample-preview screenshots 
 
 - [x] **a) Shared style pieces + daily limit screen + raise-today flow** (E89); default limit 100; Bricolage Grotesque bundled with its licence
 - [x] **b) Onboarding** (3 screens + blocked + done), debug "Show onboarding" + "Onboarding preview" (E90); replaces the P76 flow
-- [ ] **c) Day-one stats** (projection from day one, full-day average, guess reveal, streak/week/chart/when-and-where day-one wording) **+ asked-later cards** (battery, notifications, guess)
+- [x] **c) Day-one stats** (projection from day one, full-day average, guess reveal, streak/week/chart/when-and-where day-one wording) **+ asked-later cards** (battery, notifications, guess) (E91)
 
 ## Release checklist (before sharing any APK)
 
@@ -219,4 +219,5 @@ Run this for every APK that leaves your phone, whatever the milestone.
 - [x] ~~Remove the temporary "Pill offset" slider~~ Removed (P64).
 - [ ] If Notch is ever published on Google Play: replace the one-tap battery dialog (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) with opening the battery optimisation list (OQ-42 option a), since Play restricts that permission (P76).
 - [ ] Bundled font licence: `assets/licenses/BricolageGrotesque-OFL.txt` is in the APK, unchanged (SIL OFL 1.1 requires it with the font) (P78).
+- [ ] **Last step before sharing any APK:** one full fresh-install onboarding run on the owner's phone: uninstall, install the APK, go through the real flow end to end (guess saved, 2/3 moves on by itself, 3/3 detects the pill, done screen) (P79).
 - [ ] If any sentence is false, fix the build or change the description (wording changes go to the owner) before sharing.
