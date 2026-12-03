@@ -27,12 +27,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Stats screen, redesign (P69, docs/design/STATS_DESIGN_SPEC.md; Stats4.dc.html). Built in steps: a) layout and copy
- * (this), b) hourly danger hour + mood line rules, c) streak + week-over-week, d) Notch off / before data starts.
+ * Stats screen, redesign (P69, docs/design/STATS_DESIGN_SPEC.md; Stats4.dc.html). Built in steps: a) layout and copy,
+ * b) quarter-hour counts: busiest hours + mood line rules, c) streak + week-over-week, d) Notch off / before data starts.
  * All numbers come from DayStore through [Stats] (L24). Plain Views, no XML.
  * "Stats preview" on the debug screen shows the same screen with built-in sample cases, one per state, for review.
  */
@@ -42,7 +43,8 @@ class StatsActivity : Activity() {
     private var rangeDays = 7     // P15: default 7
     private var timeMetric = false // Reels / Time pills
     private var selected = -1      // selected bar; -1 = today
-    private var sampleCase = SampleCase.UNDER
+    private var sampleCase = SampleCase.BETTER
+    private var sampleDayOffset = 0 // preview only: "Next day's line" shows the next day's rotation
     private lateinit var column: LinearLayout
     private var eyes: EyesView? = null
     private var eyesMood = Mood.UNBOTHERED
@@ -86,7 +88,7 @@ class StatsActivity : Activity() {
         val today = LocalDate.now()
         val stats = if (sample) sampleStats(today, sampleCase) else DayStore.get(this).let {
             val limit = LimitStore(this).limits(today.toString()).limitOn(today.toString())
-            Stats(it.rows(), it.activeDays(), today, DayStore.DATA_STARTS, it.dayLimits(), limit)
+            Stats(it.rows(), it.activeDays(), today, DayStore.DATA_STARTS, it.dayLimits(), limit, it.quarterCounts())
         }
         column.removeAllViews(); eyes = null
         if (sample) column.addView(samplePicker())
@@ -121,6 +123,8 @@ class StatsActivity : Activity() {
         val count = split.values.sumOf { it.count }; val seconds = split.values.sumOf { it.seconds }
         val limit = stats.todayLimit; val over = count > limit
         eyesMood = moodFor(count, limit)
+        val then = stats.byThisTimeYesterday(if (sample) SAMPLE_NOW else LocalTime.now())
+        val situation = moodSituation(count, limit, then)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(64), 0, dp(72))
@@ -128,10 +132,10 @@ class StatsActivity : Activity() {
         val e = EyesView(this).apply { pose = EyePose.static(eyesMood); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         eyes = e
         col.addView(e, LinearLayout.LayoutParams(dp(168), dp(92)))
-        // Step a: the mood's tap line (the spec's "no yesterday data" case). Step b adds the comparison rules.
-        col.addView(text(peekLines(count, limit, roundMinutes(seconds)).first, 19f, 800, if (over) RED_TEXT else PRIMARY).apply {
+        col.addView(text(moodLine(situation, count, limit, seconds, today), 19f, 800, if (over) RED_TEXT else PRIMARY).apply {
             gravity = Gravity.CENTER; maxWidth = dp(280); setLineSpacing(0f, 1.3f)
         }, wrap().apply { topMargin = dp(18) })
+        if (then != null) col.addView(text("$count now · $then by this time yesterday", 13f, 600, DIM), wrap().apply { topMargin = dp(6) })
         col.addView(LinearLayout(this).apply {
             gravity = Gravity.BOTTOM
             addView(text("$count", 88f, 900, if (over) RED_TEXT else PRIMARY).apply {
@@ -144,6 +148,16 @@ class StatsActivity : Activity() {
             LinearLayout.LayoutParams(dp(220), dp(6)).apply { topMargin = dp(18) })
         col.addView(text("reels today · ${roundMinutes(seconds)} min watched", 15f, 600, SECONDARY), wrap().apply { topMargin = dp(18) })
         column.addView(col)
+    }
+
+    /** Mood line rules (spec): the situation's line of the day from strings.xml; no yesterday data = the mood's tap line. */
+    private fun moodLine(s: MoodSituation, count: Int, limit: Int, seconds: Int, today: LocalDate): String {
+        val lines = when (s) {
+            MoodSituation.BETTER -> R.array.mood_better; MoodSituation.SAME -> R.array.mood_same
+            MoodSituation.WORSE -> R.array.mood_worse; MoodSituation.OVER -> R.array.mood_over
+            MoodSituation.NO_YESTERDAY -> return peekLines(count, limit, roundMinutes(seconds)).first
+        }.let { resources.getStringArray(it) }
+        return String.format(Locale.ROOT, lines[lineOfDay(today.toEpochDay() + sampleDayOffset, lines.size)], count, limit)
     }
 
     /** "If you keep this up" (spec §2), or the locked state with one segment per qualifying day. */
@@ -207,16 +221,26 @@ class StatsActivity : Activity() {
         }
     }
 
-    /** "When and where" (spec §4). Step a: the app rows, range from the week toggle. Step b adds the danger hour. */
+    /** "When and where" (spec §4): busiest 2 hours with their share (P70), the 24-hour strip, app rows for the week range. */
     private fun whenWhereSection(stats: Stats, today: LocalDate) {
         val col = section()
         col.addView(label("WHEN AND WHERE"))
+        val busiest = stats.busiest()
+        busiest.headline?.let { col.addView(text(it, 22f, 900, PRIMARY).apply { setLineSpacing(0f, 1.3f) }.padTop(18)) }
+        col.addView(HourStrip(this, busiest), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)).apply { topMargin = dp(22) })
+        col.addView(LinearLayout(this).apply {
+            listOf("12 am", "6 am", "12 pm", "6 pm", "11 pm").forEachIndexed { i, l ->
+                if (i > 0) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                addView(text(l, 11f, 600, TERTIARY))
+            }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         stats.split(today.minusDays(rangeDays - 1L)).entries.sortedByDescending { it.value.count }.forEachIndexed { i, (s, t) ->
             col.addView(LinearLayout(this).apply {
                 addView(text(APP_NAMES.getValue(s), 15f, 700, PRIMARY), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(text("${reels(t.count)} · ${formatDuration(t.seconds)}", 15f, 600, SECONDARY))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(if (i == 0) 22 else 12)
+                topMargin = dp(if (i == 0) 36 else 12)
             })
         }
         column.addView(col)
@@ -264,15 +288,24 @@ class StatsActivity : Activity() {
                 }
             })
         }, wrap().apply { topMargin = dp(8) })
+        addView(pill("Next day's line (${lineOfDay(LocalDate.now().toEpochDay() + sampleDayOffset, 3) + 1} of 3)", false) {
+            sampleDayOffset++; render()
+        }, wrap().apply { topMargin = dp(6) })
     }
 
     /**
      * The design's own sample month (Stats4.dc.html): 30 days, two days with Notch off, the last week 34, 45, off, 52,
-     * 48, 37 and today. Apps split 58 / 30 / 12 %. Every day's limit is 50.
+     * 48, yesterday and today. Apps split 58 / 30 / 12 %. Every day's limit is 50. Reels per hour follow the design's
+     * late-night pattern; the comparison uses [SAMPLE_NOW] (2:14 pm, as in the design), and yesterday's reels before
+     * then are each case's "by this time yesterday" (better 41, same 31, worse 22, over 38; no yesterday: Notch off).
      */
     private fun sampleStats(today: LocalDate, case: SampleCase): Stats {
-        val week = listOf(34, 45, null, 52, 48, 37, if (case == SampleCase.OVER) 51 else 33)
-        val weekMin = listOf(16, 21, null, 25, 23, 17, if (case == SampleCase.OVER) 25 else 16)
+        val yesterday = if (case == SampleCase.NO_YESTERDAY) null else 48
+        val week = listOf(34, 45, null, 52, 48, yesterday, if (case == SampleCase.OVER) 51 else 33)
+        val weekMin = listOf(16, 21, null, 25, 23, yesterday?.let { 22 }, if (case == SampleCase.OVER) 25 else 16)
+        val thenByCase = mapOf(SampleCase.BETTER to 41, SampleCase.SAME to 31, SampleCase.WORSE to 22, SampleCase.OVER to 38, SampleCase.LOCKED to 41)
+        val nowQuarter = (SAMPLE_NOW.hour * 60 + SAMPLE_NOW.minute) / 15
+        val quarters = mutableMapOf<String, IntArray>()
         val rows = mutableListOf<DayRow>(); val active = mutableSetOf<String>(); val limits = mutableMapOf<String, Int>()
         for (i in 0 until 30) {
             val d = today.minusDays(29L - i).toString()
@@ -284,15 +317,31 @@ class StatsActivity : Activity() {
             limits[d] = 50
             if (r == null || m == null) continue
             active += d
+            quarters[d] = when (i) {
+                29 -> spread(r, 0 until nowQuarter)                                  // today: all before now
+                28 -> thenByCase.getValue(case).let { y -> spread(y, 0 until nowQuarter, spread(r - y, nowQuarter + 1 until 96)) }
+                else -> IntArray(96).also { q -> SAMPLE_HOURS.indices.forEach { h -> q[h * 4] = r * SAMPLE_HOURS[h] / SAMPLE_HOURS.sum() } }
+            }
             listOf(Surface.YOUTUBE to .58, Surface.CHROME to .30, Surface.INSTAGRAM to .12).forEach { (s, f) ->
                 rows += DayRow(d, s, Math.round(r * f).toInt(), Math.round(m * 60 * f).toInt())
             }
         }
         val starts = if (case == SampleCase.LOCKED) today.minusDays(1).toString() else today.minusDays(29).toString()
-        return Stats(rows, active, today, starts, limits, todayLimit = 50)
+        return Stats(rows, active, today, starts, limits, todayLimit = 50, quarters = quarters)
     }
 
-    enum class SampleCase(val label: String) { UNDER("Under limit"), OVER("Over limit"), LOCKED("Projections locked") }
+    /** [n] reels over quarters [range] (added to [into]), weighted by the design's hourly pattern; exact total. */
+    private fun spread(n: Int, range: IntRange, into: IntArray = IntArray(96)) = into.also { q ->
+        val w = range.map { SAMPLE_HOURS[it / 4] + 0.01 }; val sum = w.sum()
+        val base = w.map { (n * it / sum).toInt() }
+        val left = n - base.sum()
+        val extra = w.indices.sortedByDescending { n * w[it] / sum - base[it] }.take(left).toSet()
+        range.forEachIndexed { i, quarter -> q[quarter] += base[i] + if (i in extra) 1 else 0 }
+    }
+
+    enum class SampleCase(val label: String) {
+        BETTER("Better"), SAME("Same"), WORSE("Worse"), OVER("Over limit"), NO_YESTERDAY("No yesterday"), LOCKED("Projections locked")
+    }
 
     // --- small builders ---
 
@@ -324,6 +373,9 @@ class StatsActivity : Activity() {
 
     companion object {
         const val SAMPLE = "sample"
+        private val SAMPLE_NOW: LocalTime = LocalTime.of(14, 14)
+        /** The design's sample reels per hour, 12 am to 11 pm (Stats4.dc.html). */
+        private val SAMPLE_HOURS = intArrayOf(15, 9, 2, 0, 0, 0, 0, 1, 3, 2, 2, 3, 5, 4, 3, 3, 4, 5, 6, 7, 8, 9, 11, 16)
         private val APP_NAMES = mapOf(Surface.INSTAGRAM to "Instagram", Surface.YOUTUBE to "YouTube", Surface.CHROME to "Chrome")
         private val DAY_LONG = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
         val DAY_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
@@ -341,6 +393,30 @@ class StatsActivity : Activity() {
         fun weight(w: Int): Typeface =
             if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, w, false)
             else if (w >= 700) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+}
+
+/**
+ * 24-hour strip (spec §4): one segment per hour, brighter with more reels; the busiest window in red. Empty hours #161616.
+ */
+private class HourStrip(context: Context, private val b: Busiest) : View(context) {
+    private val dp = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG); private val r = RectF()
+    init {
+        contentDescription = "Reels by hour, last 7 days. " + b.hours.withIndex().filter { it.value > 0 }
+            .joinToString(". ") { "${hourLabel(it.index)}: ${it.value}" }.ifEmpty { "No reels yet." }
+    }
+    override fun onDraw(c: Canvas) {
+        val gap = 2 * dp; val w = (width - gap * 23) / 24; val max = (b.hours.maxOrNull() ?: 0).coerceAtLeast(1)
+        b.hours.forEachIndexed { h, v ->
+            val inWindow = b.start != null && (h == b.start || h == (b.start + 1) % 24)
+            paint.color = when {
+                v == 0 -> Color.parseColor("#161616")
+                inWindow -> Color.argb(((.35f + .65f * v / max) * 255).toInt(), 255, 107, 96)
+                else -> Color.argb(((.12f + .6f * v / max) * 255).toInt(), 255, 255, 255)
+            }
+            r.set(h * (w + gap), 0f, h * (w + gap) + w, height.toFloat()); c.drawRoundRect(r, 3 * dp, 3 * dp, paint)
+        }
     }
 }
 

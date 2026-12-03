@@ -1,6 +1,7 @@
 package com.mrigank.notch
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -26,10 +27,13 @@ class Stats(
     private val dayLimits: Map<String, Int> = emptyMap(),
     /** Today's limit; also stands in for a day with no stored limit (only possible before the v2 tables existed). */
     val todayLimit: Int = LimitRules.DEFAULT,
+    /** Reels per quarter hour (0-95) per date (P70, E78). */
+    quarters: Map<String, IntArray> = emptyMap(),
 ) {
     private val start = LocalDate.parse(dataStarts)
     private val rows = rows.filter { it.date >= dataStarts }
     private val active = active.filterTo(HashSet()) { it >= dataStarts }
+    private val quarters = quarters.filterKeys { it >= dataStarts }
 
     /** False before DATA_STARTS: there is nothing to show yet. */
     val started get() = !today.isBefore(start)
@@ -69,6 +73,33 @@ class Stats(
         return Projection(days.size, seconds / 3600.0 / days.size)
     }
 
+    /**
+     * Reels by hour over the last 7 days including today, and the busiest 2-hour window (may wrap past midnight;
+     * earliest start wins a tie). Null window when there are no reels (P70, OQ-33).
+     */
+    fun busiest(): Busiest {
+        val hours = IntArray(24)
+        for (back in 0L..6L) quarters[today.minusDays(back).toString()]?.forEachIndexed { q, n -> hours[q / 4] += n }
+        val total = hours.sum()
+        if (total == 0) return Busiest(hours, null, 0)
+        val start = (0..23).maxBy { hours[it] + hours[(it + 1) % 24] } // maxBy keeps the first maximum
+        return Busiest(hours, start, ((hours[start] + hours[(start + 1) % 24]) * 100.0 / total).roundToInt())
+    }
+
+    /**
+     * Yesterday's reels up to the same time of day (P70, OQ-34): whole quarter hours before [now], plus yesterday's
+     * current quarter in proportion to how far into it [now] is. Null = no yesterday data (Notch off, or before
+     * DATA_STARTS).
+     */
+    fun byThisTimeYesterday(now: LocalTime): Int? {
+        val y = today.minusDays(1)
+        if (y.isBefore(start) || y.toString() !in active) return null
+        val q = quarters[y.toString()] ?: IntArray(96)
+        val minute = now.hour * 60 + now.minute
+        val cur = minute / 15
+        return (q.take(cur).sum() + q[cur] * ((minute % 15) + now.second / 60.0) / 15.0).roundToInt()
+    }
+
     companion object {
         const val PROJECTION_DAYS = 7
         const val PROJECTION_MIN_DAYS = 3
@@ -89,6 +120,31 @@ data class Projection(val days: Int, val hoursPerDay: Double) {
     val basedOn get() = "Based on your average of ${(hoursPerDay * 60).roundToInt()} min a day" +
         (if (days < Stats.PROJECTION_DAYS) " over $days days" else "") + ". A \"day\" here means 16 waking hours."
 }
+
+/** [hours] = reels per hour of day; [start] = first hour of the busiest 2-hour window; [share] = its % of all reels. */
+class Busiest(val hours: IntArray, val start: Int?, val share: Int) {
+    val headline get() = start?.let { "Your busiest hours: ${hourLabel(it)} to ${hourLabel((it + 2) % 24)}, $share% of your reels." }
+}
+
+/** 0 -> "12 am", 13 -> "1 pm". */
+fun hourLabel(h: Int) = when {
+    h == 0 -> "12 am"; h < 12 -> "$h am"; h == 12 -> "12 pm"; else -> "${h - 12} pm"
+}
+
+/** Mood line situations (spec "Mood line rules"). */
+enum class MoodSituation { BETTER, SAME, WORSE, OVER, NO_YESTERDAY }
+
+/** Over the limit wins; then 10%+ fewer = better, 10%+ more = worse, else same, against [then] (null = no yesterday data). */
+fun moodSituation(count: Int, limit: Int, then: Int?) = when {
+    count > limit -> MoodSituation.OVER
+    then == null -> MoodSituation.NO_YESTERDAY
+    count < then && count * 10 <= then * 9 -> MoodSituation.BETTER
+    count > then && count * 10 >= then * 11 -> MoodSituation.WORSE
+    else -> MoodSituation.SAME
+}
+
+/** Line of the day: by date, so it holds all day and consecutive days never repeat a line (P70). */
+fun lineOfDay(epochDay: Long, size: Int) = Math.floorMod(epochDay, size.toLong()).toInt()
 
 /** Whole minutes, rounded (spec §5 "about {min} min"). */
 fun roundMinutes(seconds: Int) = (seconds + 30) / 60

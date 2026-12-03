@@ -2,6 +2,7 @@ package com.mrigank.notch
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -160,5 +161,63 @@ class StatsTest {
         val p = Projection(7, 1.0 / 365)
         assertEquals("1 hour", p.hours)
         assertEquals("That's 0 full days, from wake-up to bedtime, spent on reels.", p.fullDaysLine)
+    }
+
+    // --- step b: quarter hours, busiest hours, mood line (P70) ---
+    private fun quarters(vararg pairs: Pair<Int, Int>) = IntArray(96).also { q -> pairs.forEach { (i, n) -> q[i] += n } }
+
+    @Test fun `busiest window can wrap past midnight and reports its share`() {
+        val qs = mapOf(day(0) to quarters(23 * 4 to 5, 0 to 3, 40 to 2), day(1) to quarters(23 * 4 + 1 to 5, 2 to 5))
+        val b = Stats(emptyList(), setOf(day(0), day(1)), today, "2026-12-04", quarters = qs).busiest()
+        assertEquals(23, b.start)
+        assertEquals(90, b.share) // 18 of 20
+        assertEquals("Your busiest hours: 11 pm to 1 am, 90% of your reels.", b.headline)
+    }
+
+    @Test fun `busiest uses the last 7 days only, earliest start wins a tie, none without reels`() {
+        val qs = mapOf(day(7) to quarters(0 to 50), day(3) to quarters(8 * 4 to 4, 20 * 4 to 4))
+        val b = Stats(emptyList(), emptySet(), today, "2026-12-04", quarters = qs).busiest()
+        assertEquals(7, b.start) // 7-9 am and 8-10 am both hold the 8 am reels; 7 comes first
+        assertNull(Stats(emptyList(), emptySet(), today, "2026-12-04").busiest().headline)
+    }
+
+    @Test fun `by this time yesterday counts whole quarters plus the current one in proportion`() {
+        val qs = mapOf(day(1) to quarters(0 to 10, 56 to 6, 57 to 100))
+        val s = Stats(emptyList(), setOf(day(1)), today, "2026-12-04", quarters = qs)
+        assertEquals(10, s.byThisTimeYesterday(java.time.LocalTime.of(14, 0)))
+        assertEquals(13, s.byThisTimeYesterday(java.time.LocalTime.of(14, 7, 30))) // 10 + 6 x half
+        assertEquals(116, s.byThisTimeYesterday(java.time.LocalTime.of(23, 59)))
+    }
+
+    @Test fun `no yesterday data when Notch was off or before data starts`() {
+        assertNull(Stats(emptyList(), setOf(day(0)), today, "2026-12-04").byThisTimeYesterday(java.time.LocalTime.NOON))
+        assertNull(Stats(emptyList(), setOf(day(1)), today, day(0)).byThisTimeYesterday(java.time.LocalTime.NOON))
+        assertEquals(0, Stats(emptyList(), setOf(day(1)), today, "2026-12-04").byThisTimeYesterday(java.time.LocalTime.NOON))
+    }
+
+    @Test fun `mood situations follow the 10 percent rule, over the limit wins`() {
+        assertEquals(MoodSituation.BETTER, moodSituation(33, 50, 41))
+        assertEquals(MoodSituation.BETTER, moodSituation(9, 50, 10))   // exactly 10% fewer
+        assertEquals(MoodSituation.SAME, moodSituation(33, 50, 31))
+        assertEquals(MoodSituation.SAME, moodSituation(0, 50, 0))
+        assertEquals(MoodSituation.WORSE, moodSituation(11, 50, 10))   // exactly 10% more
+        assertEquals(MoodSituation.WORSE, moodSituation(3, 50, 0))
+        assertEquals(MoodSituation.WORSE, moodSituation(33, 50, 22))
+        assertEquals(MoodSituation.OVER, moodSituation(51, 50, 38))
+        assertEquals(MoodSituation.OVER, moodSituation(51, 50, null))
+        assertEquals(MoodSituation.NO_YESTERDAY, moodSituation(33, 50, null))
+    }
+
+    @Test fun `line of the day never repeats on consecutive days and holds all day`() {
+        val start = LocalDate.parse("2026-12-04").toEpochDay()
+        for (d in start until start + 60) {
+            assertTrue(lineOfDay(d, 3) != lineOfDay(d + 1, 3))
+            assertTrue(lineOfDay(d, 2) != lineOfDay(d + 1, 2))
+        }
+        assertEquals(0, lineOfDay(start, 1))
+    }
+
+    @Test fun `hour labels`() {
+        assertEquals(listOf("12 am", "1 am", "11 am", "12 pm", "1 pm", "11 pm"), listOf(0, 1, 11, 12, 13, 23).map(::hourLabel))
     }
 }

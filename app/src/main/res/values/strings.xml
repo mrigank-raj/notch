@@ -3,4 +3,27 @@
     <string name="app_name">Notch</string>
     <!-- P20. Must stay true of the code: see DECISIONS E24 (text rule) and E26 (no backup/transfer). -->
     <string name="a11y_description">Notch counts the reels and shorts you swipe through in Instagram, YouTube and Chrome and shows your count at the top of the screen. It does not read your messages, collect personal data or send anything off your phone. Everything stays on this device.</string>
+
+    <!-- Stats mood lines (P69 spec "Mood line rules"). One line per situation per day, rotating by date (P70).
+         Add more lines to any list; \n is the line break. Over: %1$d = count, %2$d = limit. -->
+    <string-array name="mood_better">
+        <item>Fewer than yesterday.\nWho are you?</item>
+        <item>Down from yesterday.\nDon\'t let it go to your head.</item>
+        <item>Beating yesterday.\nI\'m almost impressed.</item>
+    </string-array>
+    <string-array name="mood_same">
+        <item>Exactly yesterday\'s pace.\nGroundbreaking.</item>
+        <item>Copy-paste of yesterday.</item>
+        <item>Same as yesterday.\nRiveting stuff.</item>
+    </string-array>
+    <string-array name="mood_worse">
+        <item>Ahead of yesterday.\nNot a race you want to win.</item>
+        <item>Yesterday-you\nis judging you.</item>
+        <item>Worse than yesterday.\nBold strategy.</item>
+    </string-array>
+    <string-array name="mood_over">
+        <item>%1$d.\nYou said %2$d.</item>
+        <item>%1$d.\nSure, one more.</item>
+        <item>%1$d.\nThe limit was a suggestion, apparently.</item>
+    </string-array>
 </resources>
